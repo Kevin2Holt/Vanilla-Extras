@@ -2,6 +2,9 @@ package com.kevin2holt.vanillaextras.clientsmoke;
 
 import com.kevin2holt.vanillaextras.client.FeatureGate;
 import com.kevin2holt.vanillaextras.client.settings.SettingsMenu;
+import com.kevin2holt.vanillaextras.toolsaver.ToolSaver;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -64,6 +67,26 @@ public class ClientSmokeTests implements FabricClientGameTest {
 			context.waitTicks(20);
 			context.takeScreenshot("riding_horse");
 			runCommands(server, "ride @p dismount");
+
+			// Tool Saver: a pickaxe and chestplate at 1 durability are hidden, a fresh one is not
+			runCommands(server,
+				"clear @a",
+				"item replace entity @a weapon.mainhand with minecraft:diamond_pickaxe[minecraft:damage=1560]",
+				"item replace entity @a armor.chest with minecraft:diamond_chestplate[minecraft:damage=527]",
+				"item replace entity @a weapon.offhand with minecraft:iron_pickaxe");
+			context.waitTicks(20);
+			String toolSaverResult = server.computeOnServer(minecraftServer -> {
+				ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+				boolean isHandHidden = player.getMainHandItem().isEmpty() && !ToolSaver.getRealItem(player, EquipmentSlot.MAINHAND).isEmpty();
+				boolean isChestHidden = player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && !ToolSaver.getRealItem(player, EquipmentSlot.CHEST).isEmpty();
+				boolean isOffhandShown = !player.getOffhandItem().isEmpty();
+				return isHandHidden + " " + isChestHidden + " " + isOffhandShown;
+			});
+			if (!toolSaverResult.equals("true true true")) {
+				throw new AssertionError("Tool Saver did not hide saved items (hand, chest, fresh offhand): " + toolSaverResult);
+			}
+			System.out.println("CLIENT SMOKE tool saver hides saved items");
+			context.takeScreenshot("tool_saver");
 
 			// Items group and Quick Shulker Access tooltips/models
 			runCommands(server,

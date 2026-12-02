@@ -7,6 +7,7 @@ import com.kevin2holt.vanillaextras.network.PlayerOptions;
 import com.kevin2holt.vanillaextras.packets.LargePackets;
 import com.kevin2holt.vanillaextras.refill.AutoRefill;
 import com.kevin2holt.vanillaextras.shulker.QuickShulkerAccess;
+import com.kevin2holt.vanillaextras.toolsaver.ToolSaver;
 import com.kevin2holt.vanillaextras.guifixes.FoodStatsSync;
 import com.kevin2holt.vanillaextras.guifixes.LoadedArrowSync;
 import com.kevin2holt.vanillaextras.guifixes.StatisticsSharing;
@@ -31,6 +32,7 @@ public class VanillaExtras implements ModInitializer {
 		FoodStatsSync.register();
 		StatisticsSharing.register();
 		LoadedArrowSync.register();
+		ToolSaver.register();
 
 		LOGGER.info("Vanilla Extras initialized");
 	}

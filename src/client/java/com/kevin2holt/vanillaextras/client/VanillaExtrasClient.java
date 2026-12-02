@@ -8,6 +8,7 @@ import com.kevin2holt.vanillaextras.client.mousetweaks.MouseTweaksSettingsPage;
 import com.kevin2holt.vanillaextras.client.keys.ModKeys;
 import com.kevin2holt.vanillaextras.client.movement.MovementInput;
 import com.kevin2holt.vanillaextras.client.movement.MovementSettingsPages;
+import com.kevin2holt.vanillaextras.client.toolsaver.ToolSaverClient;
 import com.kevin2holt.vanillaextras.client.zoom.Zoom;
 import com.kevin2holt.vanillaextras.client.placement.AccurateBlockPlacement;
 import com.kevin2holt.vanillaextras.client.datacommand.DataCommandTools;
@@ -36,6 +37,7 @@ public class VanillaExtrasClient implements ClientModInitializer {
 		AccountReLogin.register();
 		QuickShulkerAccessClient.register();
 		GuiFixesClient.register();
+		ToolSaverClient.register();
 		AutoRefillClient.register();
 		AutoRefillSettingsPage.register();
 		PickaxeTorchSettingsPage.register();
