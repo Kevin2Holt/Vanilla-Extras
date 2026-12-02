@@ -1,0 +1,10 @@
+// Temporary: copies the compile classpath so code can be compiled outside Gradle
+allprojects {
+	afterEvaluate { project ->
+		project.tasks.register("exportDevkit", Copy) {
+			from(project.sourceSets.client.compileClasspath)
+			from(project.sourceSets.main.compileClasspath)
+			into(project.layout.buildDirectory.dir("devkit/libs"))
+		}
+	}
+}
