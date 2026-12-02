@@ -33,7 +33,7 @@ public final class GuiFixesClient {
 		Map.entry(GuiFixes.FASTER_SERVER_PINGING, "Servers added by IP address ping faster by skipping a slow reverse DNS lookup."),
 		Map.entry(GuiFixes.ACCURATE_ARROW_TIPS, "Bows and crossbows show the arrow they'll fire: tipped arrows in their potion color, or spectral. Other players' bows need the mod on the server."),
 		Map.entry(GuiFixes.MAP_SLOT_PREVIEWS, "Filled maps show their picture in inventory and hotbar slots (for maps your game has loaded)."),
-		Map.entry(GuiFixes.AXOLOTL_BUCKET_VARIANTS, "Buckets of axolotl show the axolotl's color, with smaller baby versions."),
+		Map.entry(GuiFixes.AXOLOTL_BUCKET_VARIANTS, "Buckets of axolotl show the axolotl's color, using the vanilla bucket art recolored."),
 		Map.entry(GuiFixes.NUMERIC_ENCHANTMENT_LEVELS, "Enchantment levels show as 1, 2, 3 instead of I, II, III."),
 		Map.entry(GuiFixes.NUMERIC_EFFECT_LEVELS, "Effect levels show as 1, 2, 3 instead of I, II, III.")
 	);

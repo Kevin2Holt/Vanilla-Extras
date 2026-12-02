@@ -1,6 +1,0 @@
-{
-	"parent": "minecraft:item/generated",
-	"textures": {
-		"layer0": "vanilla-extras:item/axolotl_bucket/blue_baby"
-	}
-}

@@ -27,7 +27,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.ChargedProjectiles;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.jspecify.annotations.Nullable;
@@ -40,7 +39,8 @@ import java.util.concurrent.ConcurrentHashMap;
 //     Accurate Arrow Tips		= a bow (while drawn) or loaded crossbow with a tipped or spectral
 //     							  arrow uses this mod's item model, whose arrowhead layer is tinted
 //     							  by the "loaded_arrow" tint source below
-//     Axolotl Bucket Variants	= the bucket uses a per-color (and baby) model of this mod's
+//     Axolotl Bucket Variants	= the bucket shows the axolotl's color: the vanilla bucket texture,
+//     							  recolored per variant at load time (atlases/items.json)
 //     Map Slot Previews		= filled maps draw their picture in place of the map icon
 //
 // The model swaps happen in ItemModelResolverMixin; the map in GuiGraphicsExtractorMixin.
@@ -49,8 +49,6 @@ public final class ItemFixes {
 	private static final Identifier BOW_SPECIAL_ARROW_MODEL = Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, "bow_special_arrow");
 	private static final Identifier CROSSBOW_SPECIAL_ARROW_MODEL = Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, "crossbow_special_arrow");
 	private static final String AXOLOTL_BUCKET_MODEL_PREFIX = "axolotl_bucket/";
-	private static final String BABY_SUFFIX = "_baby";
-	private static final String AGE_TAG = "Age";
 
 	private static final int SPECTRAL_TIP_COLOR = 0xFFF2CF3A;
 	private static final int PLAIN_TIP_COLOR = 0xFFFFFFFF;
@@ -88,8 +86,9 @@ public final class ItemFixes {
 
 		if (stack.is(Items.AXOLOTL_BUCKET) && FeatureGate.isActive(GuiFixes.AXOLOTL_BUCKET_VARIANTS)) {
 			Axolotl.Variant variant = stack.get(DataComponents.AXOLOTL_VARIANT);
-			if (variant != null) {
-				String path = AXOLOTL_BUCKET_MODEL_PREFIX + variant.getSerializedName() + (isBabyInBucket(stack) ? BABY_SUFFIX : "");
+			// Lucy (pink) is the vanilla texture itself
+			if (variant != null && variant != Axolotl.Variant.LUCY) {
+				String path = AXOLOTL_BUCKET_MODEL_PREFIX + variant.getSerializedName();
 				return Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, path);
 			}
 		}
@@ -137,13 +136,6 @@ public final class ItemFixes {
 		return true;
 	}
 
-
-
-	private static boolean isBabyInBucket(ItemStack bucket) {
-
-		CustomData entityData = bucket.get(DataComponents.BUCKET_ENTITY_DATA);
-		return entityData != null && entityData.copyTag().getIntOr(AGE_TAG, 0) < 0;
-	}
 
 
 	private static ItemStack getBowArrow(ItemStack bow, @Nullable LivingEntity owner) {

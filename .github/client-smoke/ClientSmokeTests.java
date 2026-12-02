@@ -96,7 +96,6 @@ public class ClientSmokeTests implements FabricClientGameTest {
 				"give @p minecraft:axolotl_bucket[minecraft:axolotl/variant=gold]",
 				"give @p minecraft:axolotl_bucket[minecraft:axolotl/variant=cyan]",
 				"give @p minecraft:axolotl_bucket[minecraft:axolotl/variant=blue]",
-				"give @p minecraft:axolotl_bucket[minecraft:axolotl/variant=blue,minecraft:bucket_entity_data={Age:-24000}]",
 				"give @p minecraft:crossbow[minecraft:charged_projectiles=[{id:\"minecraft:tipped_arrow\",components:{\"minecraft:potion_contents\":{potion:\"minecraft:poison\"}}}]]",
 				"give @p minecraft:crossbow[minecraft:charged_projectiles=[{id:\"minecraft:spectral_arrow\"}]]",
 				"give @p minecraft:shulker_box[minecraft:container=[{slot:0,item:{id:\"minecraft:diamond\",count:5}},{slot:4,item:{id:\"minecraft:torch\",count:64}}]]",
