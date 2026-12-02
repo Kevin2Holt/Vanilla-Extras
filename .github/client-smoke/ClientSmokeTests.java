@@ -27,7 +27,7 @@ public class ClientSmokeTests implements FabricClientGameTest {
 		context.takeScreenshot("settings_root");
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-			singleplayer.getClientWorld().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			context.waitTicks(40);
 
 			boolean isModSeen = context.computeOnClient(client -> FeatureGate.isServerModPresent());

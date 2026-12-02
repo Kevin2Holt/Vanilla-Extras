@@ -5,8 +5,13 @@
 	"client": [
 		"AbstractContainerScreenMixin",
 		"BeaconScreenMixin",
+		"CameraMixin",
+		"GameRendererMixin",
+		"KeyboardInputMixin",
+		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
-		"OptionsScreenMixin"
+		"OptionsScreenMixin",
+		"ScreenMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

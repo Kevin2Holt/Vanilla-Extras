@@ -5,6 +5,10 @@ import com.kevin2holt.vanillaextras.client.refill.AutoRefillClient;
 import com.kevin2holt.vanillaextras.client.refill.AutoRefillSettingsPage;
 import com.kevin2holt.vanillaextras.client.torch.PickaxeTorchSettingsPage;
 import com.kevin2holt.vanillaextras.client.mousetweaks.MouseTweaksSettingsPage;
+import com.kevin2holt.vanillaextras.client.keys.ModKeys;
+import com.kevin2holt.vanillaextras.client.movement.MovementInput;
+import com.kevin2holt.vanillaextras.client.movement.MovementSettingsPages;
+import com.kevin2holt.vanillaextras.client.zoom.Zoom;
 import net.fabricmc.api.ClientModInitializer;
 
 public class VanillaExtrasClient implements ClientModInitializer {
@@ -15,7 +19,11 @@ public class VanillaExtrasClient implements ClientModInitializer {
 		// Client-only setup (renderers, keybinds, screens) goes here
 		ServerFeatures.register();
 		PlayerOptionsSender.register();
+		ModKeys.register();
 		MouseTweaksSettingsPage.register();
+		MovementInput.register();
+		MovementSettingsPages.register();
+		Zoom.register();
 		AutoRefillClient.register();
 		AutoRefillSettingsPage.register();
 		PickaxeTorchSettingsPage.register();
