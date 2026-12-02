@@ -19,9 +19,10 @@ jobs:
           cache-provider: basic
       - name: Export classpath and sources
         run: |
-          ./gradlew -I .github/devkit/devkit.gradle exportDevkit genSources --stacktrace
+          ./gradlew genSources --stacktrace
+          ./gradlew -I .github/devkit/devkit.gradle exportDevkit --stacktrace
           mkdir -p build/devkit/sources
-          find ~/.gradle .gradle -name '*minecraft*sources*.jar' -exec cp {} build/devkit/sources/ \; || true
+          find ~/.gradle .gradle -name '*minecraft*sources*.jar' -not -path '*/devkit/*' -exec cp {} build/devkit/sources/ \; || true
           find ~/.gradle .gradle -name '*minecraft*.jar' | head -50
           ls -la build/devkit/libs build/devkit/sources
           tar -C "$JAVA_HOME/.." -czf build/devkit/jdk.tgz "$(basename "$JAVA_HOME")"
