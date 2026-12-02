@@ -49,11 +49,11 @@ public class ClientSmokeTests implements FabricClientGameTest {
 			// GUI Fixes HUD: stacked health, absorption, armor, and toughness, plus effect timers
 			TestServerContext server = singleplayer.getServer();
 			runCommands(server,
-				"attribute @a minecraft:max_health base set 64",
+				"attribute @p minecraft:max_health base set 64",
 				"effect give @a minecraft:instant_health 1 20",
 				"effect give @a minecraft:absorption 120 5",
-				"attribute @a minecraft:armor base set 34",
-				"attribute @a minecraft:armor_toughness base set 26",
+				"attribute @p minecraft:armor base set 30",
+				"attribute @p minecraft:armor_toughness base set 20",
 				"effect give @a minecraft:speed 300 1",
 				"effect give @a minecraft:hunger 10 60",
 				"item replace entity @a weapon.mainhand with minecraft:cooked_beef");
