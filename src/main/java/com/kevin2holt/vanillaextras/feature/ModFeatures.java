@@ -23,7 +23,7 @@ public final class ModFeatures {
 	public static final Feature ZOOM = Feature.builder("zoom", "Zoom").build();
 	public static final Feature MOVE_IN_MENUS = Feature.builder("moveInMenus", "Move in Menus").anticheatRisky().build();
 	public static final Feature AUTO_RUN = Feature.builder("autoRun", "Auto-Run").anticheatRisky().build();
-	public static final Feature LARGER_PACKET_LIMIT = Feature.builder("largerPacketLimit", "Larger Packet Limit").syncedToClient().build();
+	public static final Feature LARGER_PACKET_LIMIT = Feature.builder("largerPacketLimit", "Larger Packet Limit").restartRequired().build();
 
 	public static final List<Feature> ALL_FEATURES = List.of(
 		SATURATION_BEACON,

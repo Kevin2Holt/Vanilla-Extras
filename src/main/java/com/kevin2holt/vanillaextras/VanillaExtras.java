@@ -4,6 +4,7 @@ import com.kevin2holt.vanillaextras.beacon.SaturationBeacon;
 import com.kevin2holt.vanillaextras.feature.ModFeatures;
 import com.kevin2holt.vanillaextras.network.FeatureSync;
 import com.kevin2holt.vanillaextras.network.PlayerOptions;
+import com.kevin2holt.vanillaextras.packets.LargePackets;
 import com.kevin2holt.vanillaextras.refill.AutoRefill;
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
@@ -19,6 +20,7 @@ public class VanillaExtras implements ModInitializer {
 		ModFeatures.loadAllToggles();
 		FeatureSync.register();
 		PlayerOptions.register();
+		LargePackets.register();
 		AutoRefill.register();
 		SaturationBeacon.register();
 

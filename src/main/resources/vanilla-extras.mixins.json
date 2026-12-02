@@ -5,8 +5,14 @@
 	"mixins": [
 		"BeaconBlockEntityMixin",
 		"BeaconMenuMixin",
+		"CompressionDecoderMixin",
+		"CompressionEncoderMixin",
+		"ConnectionAccessor",
+		"ServerCommonPacketListenerImplAccessor",
 		"ServerGamePacketListenerImplMixin",
-		"ServerPlayerGameModeMixin"
+		"ServerPlayerGameModeMixin",
+		"Varint21FrameDecoderMixin",
+		"Varint21LengthFieldPrependerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

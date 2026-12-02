@@ -4,6 +4,7 @@ import com.kevin2holt.vanillaextras.config.BooleanSetting;
 import com.kevin2holt.vanillaextras.feature.Feature;
 import com.kevin2holt.vanillaextras.network.EnabledFeaturesPayload;
 import com.kevin2holt.vanillaextras.network.FeatureSync;
+import com.kevin2holt.vanillaextras.packets.LargePackets;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
@@ -31,6 +32,7 @@ public final class ServerFeatures {
 		ClientPlayNetworking.registerGlobalReceiver(EnabledFeaturesPayload.TYPE, (payload, context) -> {
 			enabledFeatureKeys = Set.copyOf(payload.enabledFeatureKeys());
 			isServerModPresent = true;
+			LargePackets.markPeerHasMod(context.client().getConnection().getConnection());
 			notifyListeners();
 		});
 
