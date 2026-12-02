@@ -12,6 +12,7 @@
 		"MinecraftMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
+		"NbtPathArgumentMixin",
 		"OptionsScreenMixin",
 		"ScreenMixin"
 	],
