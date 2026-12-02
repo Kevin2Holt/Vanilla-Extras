@@ -1,0 +1,65 @@
+name: Client smoke tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  client-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Install virtual display
+        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-utils libgl1-mesa-dri
+
+      # The client tests live outside src/ so they never ship in the mod jar
+      - name: Add client tests to the build
+        run: |
+          mkdir -p src/gametest/java/com/kevin2holt/vanillaextras/clientsmoke src/gametest/resources
+          cp .github/client-smoke/*.java src/gametest/java/com/kevin2holt/vanillaextras/clientsmoke/
+          cp .github/client-smoke/fabric.mod.json src/gametest/resources/
+          cat >> build.gradle <<'GRADLE'
+
+          fabricApi {
+          	configureTests {
+          		createSourceSet = true
+          		modId = "vanilla-extras-clientsmoke"
+          		enableGameTests = false
+          		enableClientGameTests = true
+          		eula = true
+          	}
+          }
+          GRADLE
+
+      - name: Run client tests
+        run: |
+          xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee client.log || true
+          grep 'CLIENT SMOKE' client.log || true
+          grep -q 'CLIENT SMOKE DONE all passed' client.log
+
+      - name: Upload screenshots and log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-smoke
+          path: |
+            build/run/clientGameTest/screenshots
+            run/screenshots
+            client.log
+            build/run/clientGameTest/logs
+          if-no-files-found: warn
