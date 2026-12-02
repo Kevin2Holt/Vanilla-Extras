@@ -169,6 +169,13 @@ public final class QuickShulkerAccess {
 	}
 
 
+	// Moves as much of `stack` into a shulker box item as fits (shrinking it); returns how many moved
+	public static int insertIntoShulker(ItemStack shulker, ItemStack stack) {
+
+		return new ShulkerContents(shulker).insert(stack);
+	}
+
+
 	private static boolean isAllowed(Player player) {
 
 		if (!ModFeatures.QUICK_SHULKER_ACCESS.isEnabled()) {

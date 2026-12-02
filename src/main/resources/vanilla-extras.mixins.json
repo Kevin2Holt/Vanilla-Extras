@@ -9,6 +9,7 @@
 		"CompressionEncoderMixin",
 		"ConnectionAccessor",
 		"FoodDataAccessor",
+		"ItemEntityMixin",
 		"ItemMixin",
 		"ServerCommonPacketListenerImplAccessor",
 		"ServerGamePacketListenerImplMixin",
