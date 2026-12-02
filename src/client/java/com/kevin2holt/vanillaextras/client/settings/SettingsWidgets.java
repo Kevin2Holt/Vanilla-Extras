@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
@@ -132,7 +133,14 @@ public final class SettingsWidgets {
 
 	public static AbstractWidget createSlider(int width, IntSetting setting, Component label, IntFunction<Component> valueText, Component tooltip) {
 
-		IntSettingSlider slider = new IntSettingSlider(width, setting, label, valueText);
+		return createSlider(width, setting.minValue(), setting.maxValue(), setting.get(), setting::set, label, valueText, tooltip);
+	}
+
+
+	// A slider not tied to a config setting
+	public static AbstractWidget createSlider(int width, int minValue, int maxValue, int currentValue, IntConsumer valueSetter, Component label, IntFunction<Component> valueText, Component tooltip) {
+
+		IntSlider slider = new IntSlider(width, minValue, maxValue, currentValue, valueSetter, label, valueText);
 		applyTooltip(slider, tooltip);
 		return slider;
 	}
@@ -154,40 +162,43 @@ public final class SettingsWidgets {
 
 
 
-	// Slider bound to an IntSetting; saves whenever the whole-number value changes
-	private static final class IntSettingSlider extends AbstractSliderButton {
-		private final IntSetting setting;
+	// Slider over whole numbers min..max; valueSetter runs whenever the selected number changes
+	private static final class IntSlider extends AbstractSliderButton {
+		private final int minValue;
+		private final int maxValue;
+		private final IntConsumer valueSetter;
 		private final Component label;
 		private final IntFunction<Component> valueText;
 		private int savedValue;
 
 
-		private IntSettingSlider(int width, IntSetting setting, Component label, IntFunction<Component> valueText) {
+		private IntSlider(int width, int minValue, int maxValue, int currentValue, IntConsumer valueSetter, Component label, IntFunction<Component> valueText) {
 
-			super(0, 0, width, ROW_HEIGHT, Component.empty(), convertToSliderPosition(setting, setting.get()));
-			this.setting = setting;
+			super(0, 0, width, ROW_HEIGHT, Component.empty(), convertToSliderPosition(minValue, maxValue, currentValue));
+			this.minValue = minValue;
+			this.maxValue = maxValue;
+			this.valueSetter = valueSetter;
 			this.label = label;
 			this.valueText = valueText;
-			this.savedValue = setting.get();
+			this.savedValue = currentValue;
 			this.updateMessage();
 		}
 
 
-		private static double convertToSliderPosition(IntSetting setting, int value) {
+		private static double convertToSliderPosition(int minValue, int maxValue, int value) {
 
-			int range = setting.maxValue() - setting.minValue();
+			int range = maxValue - minValue;
 			if (range <= 0) {
 				return 0;
 			}
 
-			return (double) (value - setting.minValue()) / range;
+			return (double) (Math.clamp(value, minValue, maxValue) - minValue) / range;
 		}
 
 
 		private int getSelectedValue() {
 
-			int range = this.setting.maxValue() - this.setting.minValue();
-			return this.setting.minValue() + (int) Math.round(this.value * range);
+			return this.minValue + (int) Math.round(this.value * (this.maxValue - this.minValue));
 		}
 
 
@@ -203,7 +214,7 @@ public final class SettingsWidgets {
 
 			int selectedValue = this.getSelectedValue();
 			if (selectedValue != this.savedValue) {
-				this.setting.set(selectedValue);
+				this.valueSetter.accept(selectedValue);
 				this.savedValue = selectedValue;
 			}
 		}

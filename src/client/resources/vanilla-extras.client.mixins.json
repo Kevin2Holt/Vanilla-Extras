@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AbstractContainerScreenMixin",
+		"AbstractSoundInstanceMixin",
 		"BeaconScreenMixin",
 		"CameraMixin",
 		"FastBlockBreakingMixin",
@@ -14,7 +15,8 @@
 		"MultiPlayerGameModeMixin",
 		"NbtPathArgumentMixin",
 		"OptionsScreenMixin",
-		"ScreenMixin"
+		"ScreenMixin",
+		"SoundEngineMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
