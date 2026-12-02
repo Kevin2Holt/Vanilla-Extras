@@ -1,5 +1,6 @@
 package com.kevin2holt.vanillaextras.client.settings;
 
+import com.kevin2holt.vanillaextras.client.FeatureGate;
 import com.kevin2holt.vanillaextras.feature.Feature;
 import com.kevin2holt.vanillaextras.feature.ModFeatures;
 import net.minecraft.ChatFormatting;
@@ -70,7 +71,7 @@ public class FeatureTogglesScreen extends OptionsSubScreen {
 			feature::isEnabledInConfig,
 			feature::setEnabled,
 			isOn -> buildToggleMessage(feature, featureName, isOn),
-			feature.isRestartRequired() ? RESTART_TOOLTIP : null
+			SettingsWidgets.combineTooltip(feature.isRestartRequired() ? RESTART_TOOLTIP : null, FeatureGate.getState(feature))
 		);
 	}
 
@@ -82,29 +83,14 @@ public class FeatureTogglesScreen extends OptionsSubScreen {
 			return message.copy().append(PENDING_MARKER);
 		}
 
-		return message;
+		return SettingsWidgets.markIfGated(message, isOn, FeatureGate.getState(feature));
 	}
 
 
-	// Uses a lang entry when one exists, otherwise turns "saturationBeacon" into "Saturation Beacon"
+	// Uses a lang entry when one exists, otherwise the feature's approved display name
 	public static Component getFeatureName(Feature feature) {
 
-		String configKey = feature.configKey();
-		StringBuilder readableName = new StringBuilder();
-
-		for (int index = 0; index < configKey.length(); index++) {
-			char character = configKey.charAt(index);
-			if (index == 0) {
-				readableName.append(Character.toUpperCase(character));
-			} else {
-				if (Character.isUpperCase(character)) {
-					readableName.append(' ');
-				}
-				readableName.append(character);
-			}
-		}
-
-		return Component.translatableWithFallback("vanilla-extras.feature." + configKey, readableName.toString());
+		return Component.translatableWithFallback("vanilla-extras.feature." + feature.configKey(), feature.displayName());
 	}
 
 

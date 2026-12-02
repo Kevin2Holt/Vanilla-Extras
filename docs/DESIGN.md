@@ -107,6 +107,63 @@ Setting `settings.pickaxeTorches.fromContainers` (default true, the server's val
 
 A modded client can't see the ender chest, so it never predicts these placements. When the server reports the setting on and the client sees a torch in a carried shulker box or bundle, or an ender chest item, it claims the click (arm swing, no off-hand use) and lets the server place the torch and send the sound. The setting reaches modded clients with the enabled-feature list as `pickaxeTorches.fromContainers` (see `FeatureSync.SYNCED_SETTINGS`).
 
+## Auto-Collect
+
+Toggle `features.autoCollect` (live, needs the server). Only players whose modded client has it on are affected. When such a player picks up an item, the server first fills matching shulker boxes in their inventory (hotbar, main inventory, off hand), then vanilla picks up the rest as usual. Boxes are tried in this order:
+
+| Priority | Box | Accepts |
+|---|---|---|
+| 1 | Named "Collect" or "Auto-Collect" (matched like refill names) | Any item type already in the box |
+| 2 | Named like a refill box ("Refill", "Auto-Refill") | Any item type already in the box |
+| 3 | Unnamed, holding exactly one item type | That item type |
+
+An empty named box accepts nothing. Bundles and the ender chest are never used.
+
+## Tool Saver
+
+Toggle `features.toolSaver` (live, synced to modded clients). A protected damageable item with 1 durability left is "saved": the player's equipment lookup (`LivingEntity.getItemBySlot`) reports that slot as empty while the item stays in the inventory. One hook covers every effect:
+
+- Tools act like an empty hand (mining speed, attack damage, right-click use).
+- Armor gives no protection and no enchantment effects, and takes no damage.
+- The item isn't drawn on the player, for other players too, because equipment sync reads the same lookup.
+
+Guards: anything that would write over a saved slot (equipping armor over it, an allay handing its item over) is redirected into the inventory instead. Mending (`ExperienceOrb.repairPlayerItems`) and the swap-hands key see the real item, so XP can repair a saved item back out of the saved state.
+
+Which items count is each player's choice (`settings.toolSaver`: one `tier.<material>` and one `type.<kind>` switch each, plus `namedOnly`), sent to the server with the other player options. The client runs the same check on its own player, but only when the server has Tool Saver, so both sides agree.
+
+Warnings are client-only and work on any server. A ding and an action-bar message fire when a protected item drops past the threshold (`warningMode` percent or flat; defaults 1% and 10). Another fires when the item reaches 1 durability, with the item break sound if `breakSound` is on. Pressing attack or use with a saved tool repeats the message, at most every 3 seconds.
+
+## Feature audit
+
+Every feature, where it runs, and whether Anticheat Safe-Mode forces it off. "Server-required" features are switched off automatically on servers without the mod. "Partial" features keep working there, and only the part that needs the server stops.
+
+| Feature | Runs on | Server part | Safe-Mode forces off |
+|---|---|---|---|
+| Saturation Beacon | Server (+ beacon screen button on modded clients) | All | No |
+| Pickaxe Torches | Server (+ client prediction) | All | No |
+| Auto-Refill | Client asks, server moves items | Required | No |
+| Auto-Collect | Server | Required | No |
+| Tool Saver | Both | Partial: saving needs the server, warnings don't | No |
+| Mouse Tweaks | Client | None | Yes (rapid clicks) |
+| GUI Fixes | Client | Partial, per fix (below) | No |
+| Quick Fixes: Auto Sprint | Client | None | Yes |
+| Quick Fixes: Keep Toggle Sprint After Respawn | Client | None | No |
+| Data Command Tools | Client | None | No |
+| Accurate Block Placement | Client | None | Yes |
+| Fast Block Breaking (part of ABP) | Client | None | Yes |
+| Account Re-Login | Client | None | No |
+| Quick Shulker Access | Both | Partial: previews of carried shulkers work anywhere; clicking items in and out and the ender chest view need the server | No |
+| Sound Muffler | Client | None | No |
+| Allow Menus in Portals | Client | None | Yes |
+| Zoom | Client | None | No |
+| Move in Menus | Client | None | Yes |
+| Auto-Run | Client | None | Yes |
+| Larger Packet Limit | Both (restart required) | Each side raises its own limit | No |
+
+GUI Fixes parts that use the server: Food Stats Preview (exact saturation and exhaustion; an approximate saturation option covers other servers), Improved Statistics Screen (Share button and `/statistics`), and Accurate Arrow Tips (other players' loaded arrows; your own work anywhere). Every other GUI fix is client-only.
+
+A dedicated server never loads client code. Everything under `src/client` loads only through the `client` entrypoint and the client mixin config. Server-side ticking (food stat sync, loaded-arrow sync, ender chest sync) only sends to players whose modded client asked for it.
+
 ## Optional client features
 
 When both sides have the mod, they can exchange custom packets. Use Fabric Networking API payloads and check `ServerPlayNetworking.canSend(player, TYPE)` before sending anything custom, so a vanilla client never receives a packet it can't decode.
