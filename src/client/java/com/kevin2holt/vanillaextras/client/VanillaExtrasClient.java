@@ -13,6 +13,7 @@ public class VanillaExtrasClient implements ClientModInitializer {
 
 		// Client-only setup (renderers, keybinds, screens) goes here
 		ServerFeatures.register();
+		PlayerOptionsSender.register();
 		AutoRefillClient.register();
 		AutoRefillSettingsPage.register();
 		PickaxeTorchSettingsPage.register();

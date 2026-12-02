@@ -12,6 +12,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 // Per-feature on/off toggles stored in config/vanilla-extras.json under "features", plus
 // per-feature settings under "settings" -> feature key -> setting key.
@@ -22,6 +24,7 @@ public final class FeatureConfig {
 	private static final String FEATURES_KEY = "features";
 	private static final String SETTINGS_KEY = "settings";
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final List<Runnable> CHANGE_LISTENERS = new CopyOnWriteArrayList<>();
 
 	private static JsonObject configRoot;
 	private static boolean isSaveAllowed = true;// false when the file exists but could not be read, so it is never overwritten
@@ -52,6 +55,7 @@ public final class FeatureConfig {
 
 		getFeaturesObject().addProperty(featureKey, isEnabled);
 		saveConfig();
+		notifyChangeListeners();
 	}
 
 
@@ -74,6 +78,7 @@ public final class FeatureConfig {
 
 		getFeatureSettingsObject(featureKey).addProperty(settingKey, value);
 		saveConfig();
+		notifyChangeListeners();
 	}
 
 
@@ -96,8 +101,24 @@ public final class FeatureConfig {
 
 		getFeatureSettingsObject(featureKey).addProperty(settingKey, value);
 		saveConfig();
+		notifyChangeListeners();
 	}
 
+
+
+	// Called after any toggle or setting is changed through a setter (not for defaults being filled in)
+	public static void addChangeListener(Runnable listener) {
+
+		CHANGE_LISTENERS.add(listener);
+	}
+
+
+	private static void notifyChangeListeners() {
+
+		for (Runnable listener : CHANGE_LISTENERS) {
+			listener.run();
+		}
+	}
 
 
 	private static JsonObject getRootObject() {

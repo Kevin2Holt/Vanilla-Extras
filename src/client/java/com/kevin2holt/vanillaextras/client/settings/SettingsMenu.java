@@ -1,6 +1,7 @@
 package com.kevin2holt.vanillaextras.client.settings;
 
 import com.kevin2holt.vanillaextras.config.BooleanSetting;
+import com.kevin2holt.vanillaextras.feature.Feature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -28,7 +29,15 @@ public final class SettingsMenu {
 	// contents runs every time the page opens, so it always shows current values
 	public static void registerPage(Component title, Consumer<SettingsPageBuilder> contents) {
 
-		REGISTERED_PAGES.add(new SettingsPage(title, contents));
+		REGISTERED_PAGES.add(new SettingsPage(title, null, contents));
+	}
+
+
+	// A page for one feature: titled with its name, with a note at the top while gating or
+	// Safe-Mode is holding the feature off
+	public static void registerPage(Feature feature, Consumer<SettingsPageBuilder> contents) {
+
+		REGISTERED_PAGES.add(new SettingsPage(Component.literal(feature.displayName()), feature, contents));
 	}
 
 
@@ -51,6 +60,7 @@ public final class SettingsMenu {
 
 
 
-	public record SettingsPage(Component title, Consumer<SettingsPageBuilder> contents) {
+	// feature: the feature this page belongs to, or null for a page that isn't one feature's
+	public record SettingsPage(Component title, Feature feature, Consumer<SettingsPageBuilder> contents) {
 	}
 }
