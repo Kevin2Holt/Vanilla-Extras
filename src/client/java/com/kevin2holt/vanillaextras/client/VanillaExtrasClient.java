@@ -9,6 +9,7 @@ import com.kevin2holt.vanillaextras.client.keys.ModKeys;
 import com.kevin2holt.vanillaextras.client.movement.MovementInput;
 import com.kevin2holt.vanillaextras.client.movement.MovementSettingsPages;
 import com.kevin2holt.vanillaextras.client.zoom.Zoom;
+import com.kevin2holt.vanillaextras.client.placement.AccurateBlockPlacement;
 import net.fabricmc.api.ClientModInitializer;
 
 public class VanillaExtrasClient implements ClientModInitializer {
@@ -24,6 +25,7 @@ public class VanillaExtrasClient implements ClientModInitializer {
 		MovementInput.register();
 		MovementSettingsPages.register();
 		Zoom.register();
+		AccurateBlockPlacement.register();
 		AutoRefillClient.register();
 		AutoRefillSettingsPage.register();
 		PickaxeTorchSettingsPage.register();
