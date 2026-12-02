@@ -1,0 +1,35 @@
+{
+	"model": {
+		"type": "minecraft:select",
+		"property": "minecraft:charge_type",
+		"cases": [
+			{
+				"when": "arrow",
+				"model": {
+					"type": "minecraft:model",
+					"model": "vanilla-extras:item/crossbow_arrow_tip",
+					"tints": [
+						{
+							"type": "minecraft:constant",
+							"value": -1
+						},
+						{
+							"type": "vanilla-extras:loaded_arrow"
+						}
+					]
+				}
+			},
+			{
+				"when": "rocket",
+				"model": {
+					"type": "minecraft:model",
+					"model": "minecraft:item/crossbow_firework"
+				}
+			}
+		],
+		"fallback": {
+			"type": "minecraft:model",
+			"model": "minecraft:item/crossbow"
+		}
+	}
+}

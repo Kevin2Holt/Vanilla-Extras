@@ -9,11 +9,6 @@ jobs:
   client-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      # Ways to give the game an OpenGL context without a real display
-      matrix:
-        display: [xvfb-glx, xvfb-egl, offscreen-egl]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -54,13 +49,10 @@ jobs:
       - name: Run client tests
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          SDL_VIDEO_FORCE_EGL: '1'
         run: |
-          case "${{ matrix.display }}" in
-            xvfb-glx) LAUNCH='xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset"' ;;
-            xvfb-egl) export SDL_VIDEO_FORCE_EGL=1; LAUNCH='xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset"' ;;
-            offscreen-egl) export SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless; LAUNCH='' ;;
-          esac
-          eval "$LAUNCH ./gradlew runClientGameTest --stacktrace" > client.log 2>&1 &
+          # Plain Xvfb has no GLX visual the game accepts; EGL on top of Xvfb works
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" ./gradlew runClientGameTest --stacktrace > client.log 2>&1 &
           GAME_PID=$!
           # The game hangs if it can't open a window, so stop early when both backends fail
           for attempt in $(seq 1 240); do
@@ -81,7 +73,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: client-smoke-${{ matrix.display }}
+          name: client-smoke
           path: |
             build/run/clientGameTest/screenshots
             run/screenshots

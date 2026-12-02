@@ -51,6 +51,7 @@ public final class GuiFixesClient {
 		SleepCountdown.register();
 		ServerPackControl.register();
 		MenuCleanup.register();
+		ItemFixes.register();
 
 		SettingsMenu.registerPage(ModFeatures.GUI_FIXES, page -> {
 			for (GuiFixes.Group group : GuiFixes.ALL_GROUPS) {
