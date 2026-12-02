@@ -7,6 +7,7 @@ import com.kevin2holt.vanillaextras.network.PlayerOptions;
 import com.kevin2holt.vanillaextras.packets.LargePackets;
 import com.kevin2holt.vanillaextras.refill.AutoRefill;
 import com.kevin2holt.vanillaextras.shulker.QuickShulkerAccess;
+import com.kevin2holt.vanillaextras.guifixes.FoodStatsSync;
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,7 @@ public class VanillaExtras implements ModInitializer {
 		AutoRefill.register();
 		SaturationBeacon.register();
 		QuickShulkerAccess.register();
+		FoodStatsSync.register();
 
 		LOGGER.info("Vanilla Extras initialized");
 	}

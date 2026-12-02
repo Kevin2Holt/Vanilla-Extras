@@ -14,6 +14,7 @@ import com.kevin2holt.vanillaextras.client.datacommand.DataCommandTools;
 import com.kevin2holt.vanillaextras.client.sound.SoundMuffler;
 import com.kevin2holt.vanillaextras.client.account.AccountReLogin;
 import com.kevin2holt.vanillaextras.client.shulker.QuickShulkerAccessClient;
+import com.kevin2holt.vanillaextras.client.guifixes.GuiFixesClient;
 import net.fabricmc.api.ClientModInitializer;
 
 public class VanillaExtrasClient implements ClientModInitializer {
@@ -34,6 +35,7 @@ public class VanillaExtrasClient implements ClientModInitializer {
 		SoundMuffler.register();
 		AccountReLogin.register();
 		QuickShulkerAccessClient.register();
+		GuiFixesClient.register();
 		AutoRefillClient.register();
 		AutoRefillSettingsPage.register();
 		PickaxeTorchSettingsPage.register();
