@@ -106,6 +106,29 @@ public final class FeatureConfig {
 
 
 
+	public static synchronized String getStringSetting(String featureKey, String settingKey, String defaultValue) {
+
+		JsonObject featureSettings = getFeatureSettingsObject(featureKey);
+		JsonElement storedValue = featureSettings.get(settingKey);
+
+		if (storedValue != null && storedValue.isJsonPrimitive() && storedValue.getAsJsonPrimitive().isString()) {
+			return storedValue.getAsString();
+		}
+
+		featureSettings.addProperty(settingKey, defaultValue);
+		saveConfig();
+		return defaultValue;
+	}
+
+
+	public static synchronized void setStringSetting(String featureKey, String settingKey, String value) {
+
+		getFeatureSettingsObject(featureKey).addProperty(settingKey, value);
+		saveConfig();
+		notifyChangeListeners();
+	}
+
+
 	// Called after any toggle or setting is changed through a setter (not for defaults being filled in)
 	public static void addChangeListener(Runnable listener) {
 
