@@ -9,6 +9,11 @@ jobs:
   client-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      # Ways to give the game an OpenGL context without a real display
+      matrix:
+        display: [xvfb-glx, xvfb-egl, offscreen-egl]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -25,7 +30,7 @@ jobs:
           cache-provider: basic
 
       - name: Install virtual display
-        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-utils libgl1-mesa-dri
+        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-utils libgl1-mesa-dri libegl1 libegl-mesa0 libgles2
 
       # The client tests live outside src/ so they never ship in the mod jar
       - name: Add client tests to the build
@@ -47,8 +52,27 @@ jobs:
           GRADLE
 
       - name: Run client tests
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
-          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee client.log || true
+          case "${{ matrix.display }}" in
+            xvfb-glx) LAUNCH='xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset"' ;;
+            xvfb-egl) export SDL_VIDEO_FORCE_EGL=1; LAUNCH='xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset"' ;;
+            offscreen-egl) export SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless; LAUNCH='' ;;
+          esac
+          eval "$LAUNCH ./gradlew runClientGameTest --stacktrace" > client.log 2>&1 &
+          GAME_PID=$!
+          # The game hangs if it can't open a window, so stop early when both backends fail
+          for attempt in $(seq 1 240); do
+            sleep 5
+            kill -0 $GAME_PID 2>/dev/null || break
+            if grep -q 'Failed to create backend Vulkan' client.log; then
+              echo "No graphics backend could start"
+              pkill -f java || true
+              break
+            fi
+          done
+          kill $GAME_PID 2>/dev/null || true
           tail -150 client.log
           grep 'CLIENT SMOKE' client.log || true
           grep -q 'CLIENT SMOKE DONE all passed' client.log
@@ -57,7 +81,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: client-smoke
+          name: client-smoke-${{ matrix.display }}
           path: |
             build/run/clientGameTest/screenshots
             run/screenshots

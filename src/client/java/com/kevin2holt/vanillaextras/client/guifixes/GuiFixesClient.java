@@ -49,6 +49,8 @@ public final class GuiFixesClient {
 		FoodStatsPreview.register();
 		EffectTimers.register();
 		SleepCountdown.register();
+		ServerPackControl.register();
+		MenuCleanup.register();
 
 		SettingsMenu.registerPage(ModFeatures.GUI_FIXES, page -> {
 			for (GuiFixes.Group group : GuiFixes.ALL_GROUPS) {
