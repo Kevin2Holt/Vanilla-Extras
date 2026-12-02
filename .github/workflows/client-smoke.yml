@@ -8,7 +8,7 @@ on:
 jobs:
   client-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -48,7 +48,8 @@ jobs:
 
       - name: Run client tests
         run: |
-          xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee client.log || true
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee client.log || true
+          tail -150 client.log
           grep 'CLIENT SMOKE' client.log || true
           grep -q 'CLIENT SMOKE DONE all passed' client.log
 
