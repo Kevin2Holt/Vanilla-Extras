@@ -13,10 +13,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -121,7 +120,7 @@ public final class FoodStatsPreview {
 	}
 
 
-	private static void drawExhaustion(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	private static void drawExhaustion(GuiGraphicsExtractor graphics) {
 
 		Player player = getFoodBarPlayer();
 		if (!isActive() || player == null || !hasServerStats) {
@@ -130,14 +129,14 @@ public final class FoodStatsPreview {
 
 		int xRight = graphics.guiWidth() / 2 + HOTBAR_HALF_WIDTH;
 		int y = graphics.guiHeight() - HudStatusBarHeightRegistry.getHeight(VanillaHudElements.FOOD_BAR);
-		int width = Math.round(Mth.clamp(serverExhaustion / EXHAUSTION_PER_POINT, 0.0F, 1.0F) * BAR_WIDTH);
+		int width = Math.round(Math.clamp(serverExhaustion / EXHAUSTION_PER_POINT, 0.0F, 1.0F) * BAR_WIDTH);
 		if (width > 0) {
 			graphics.fill(xRight - width, y, xRight, y + ICON_SIZE, EXHAUSTION_COLOR);
 		}
 	}
 
 
-	private static void drawSaturationAndPreview(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	private static void drawSaturationAndPreview(GuiGraphicsExtractor graphics) {
 
 		Player player = getFoodBarPlayer();
 		if (!isActive() || player == null) {
@@ -200,7 +199,7 @@ public final class FoodStatsPreview {
 
 			boolean isHalf = iconPoints + 1 == newFood;
 			Identifier sprite = isHungry ? (isHalf ? FOOD_HALF_HUNGER_SPRITE : FOOD_FULL_HUNGER_SPRITE) : (isHalf ? FOOD_HALF_SPRITE : FOOD_FULL_SPRITE);
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, xRight - icon * ICON_SPACING - ICON_SIZE, y, ICON_SIZE, ICON_SIZE, color);
+			graphics.blitSprite(GuiPipeline.TEXTURED, sprite, xRight - icon * ICON_SPACING - ICON_SIZE, y, ICON_SIZE, ICON_SIZE, color);
 		}
 	}
 }

@@ -147,7 +147,7 @@ public final class ToolSaverClient {
 		useReminderCooldownTicks = USE_REMINDER_COOLDOWN_TICKS;
 		playDing(minecraft);
 		if (isJustReached && BREAK_SOUND.get()) {
-			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.0F));
+			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK));
 		}
 
 		String detail = isSavingActive() ? " is at 1 durability and put away until repaired" : " is at 1 durability: the next use breaks it";
@@ -168,7 +168,7 @@ public final class ToolSaverClient {
 
 	private static void playDing(Minecraft minecraft) {
 
-		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), DING_PITCH, DING_VOLUME));
+		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, DING_PITCH, DING_VOLUME));
 	}
 
 

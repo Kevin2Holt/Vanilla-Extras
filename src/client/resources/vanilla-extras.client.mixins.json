@@ -25,6 +25,7 @@
 		"ItemClientMixin",
 		"ItemModelResolverMixin",
 		"JoinMultiplayerScreenMixin",
+		"KeyboardHandlerMixin",
 		"KeyboardInputMixin",
 		"LoadingOverlayMixin",
 		"MinecraftAccountAccessor",

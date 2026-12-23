@@ -170,6 +170,6 @@ When both sides have the mod, they can exchange custom packets. Use Fabric Netwo
 
 ## Testing checklist
 
-- Dedicated server with the mod, plus a vanilla 26.3 client: joins, plays, and uses every feature without errors or disconnects.
+- Dedicated server with the mod, plus a vanilla 26.4.1 client: joins, plays, and uses every feature without errors or disconnects.
 - Same server with a modded client: optional extras work.
 - Singleplayer with the mod: works (the integrated server plus a modded client).

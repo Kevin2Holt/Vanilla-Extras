@@ -10,10 +10,10 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.List;
 
-// No Report Button: hides the Player Reporting button in the pause menu and re-centers the
-// icon buttons left in its row
+// No Report Button: hides the button that leads to player reporting in the pause menu (named
+// "Other Players" since 26.4) and re-centers the icon buttons left in its row
 public final class MenuCleanup {
-	private static final String REPORT_BUTTON_KEY = "menu.playerReporting";
+	private static final String REPORT_BUTTON_KEY = "menu.other_players";
 
 
 	private MenuCleanup() {
@@ -44,26 +44,38 @@ public final class MenuCleanup {
 			return;
 		}
 
-		reportButton.visible = false;
+		reportButton.setVisible(false);
 		reportButton.active = false;
 
-		// Shift the rest of the row by half the space the hidden button left
-		AbstractWidget closestLeftNeighbor = null;
+		// Close the gap from both sides, so the row stays centered
+		int freedSpace = reportButton.getWidth() + findGapToNeighbor(widgets, reportButton);
 		for (AbstractWidget widget : widgets) {
-			if (widget != reportButton && widget.getY() == reportButton.getY() && widget.getX() < reportButton.getX()
-				&& (closestLeftNeighbor == null || widget.getX() > closestLeftNeighbor.getX())) {
-				closestLeftNeighbor = widget;
+			if (widget == reportButton || widget.getY() != reportButton.getY()) {
+				continue;
 			}
+
+			boolean isLeftOfButton = widget.getX() < reportButton.getX();
+			widget.setX(widget.getX() + (isLeftOfButton ? freedSpace / 2 : -freedSpace / 2));
 		}
-		if (closestLeftNeighbor == null) {
-			return;
+	}
+
+
+	// Space between the button and the closest widget in its row, or 0 when it is alone
+	private static int findGapToNeighbor(List<AbstractWidget> widgets, AbstractWidget button) {
+
+		int smallestGap = Integer.MAX_VALUE;
+		for (AbstractWidget widget : widgets) {
+			if (widget == button || widget.getY() != button.getY()) {
+				continue;
+			}
+
+			boolean isLeftOfButton = widget.getX() < button.getX();
+			int gap = isLeftOfButton
+				? button.getX() - (widget.getX() + widget.getWidth())
+				: widget.getX() - (button.getX() + button.getWidth());
+			smallestGap = Math.min(smallestGap, gap);
 		}
 
-		int freedSpace = reportButton.getX() + reportButton.getWidth() - (closestLeftNeighbor.getX() + closestLeftNeighbor.getWidth());
-		for (AbstractWidget widget : widgets) {
-			if (widget != reportButton && widget.getY() == reportButton.getY() && widget.getX() < reportButton.getX()) {
-				widget.setX(widget.getX() + freedSpace / 2);
-			}
-		}
+		return smallestGap == Integer.MAX_VALUE ? 0 : smallestGap;
 	}
 }

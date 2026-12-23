@@ -3,6 +3,7 @@ package com.kevin2holt.vanillaextras.client.account;
 import com.kevin2holt.vanillaextras.client.mixin.MinecraftAccountAccessor;
 import com.mojang.authlib.minecraft.UserApiService;
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;
@@ -28,7 +29,7 @@ public final class AccountSession {
 		User oldUser = client.getUser();
 
 		User newUser = new User(result.playerName(), result.playerId(), result.minecraftToken(), oldUser.getXuid(), oldUser.getClientId());
-		UserApiService userApiService = MinecraftServicesDiscoveryService.create(accessor.vanillaExtras$getProxy(), true).createUserApiService(result.minecraftToken());
+		UserApiService userApiService = MinecraftServicesDiscoveryService.create(accessor.vanillaExtras$getProxy(), true, SharedConstants.getCurrentVersion().id()).createUserApiService(result.minecraftToken());
 
 		accessor.vanillaExtras$setUser(newUser);
 		accessor.vanillaExtras$setUserApiService(userApiService);

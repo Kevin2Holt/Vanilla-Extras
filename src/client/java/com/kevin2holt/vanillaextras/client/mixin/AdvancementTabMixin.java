@@ -24,14 +24,14 @@ public abstract class AdvancementTabMixin {
 	}
 
 
-	@ModifyConstant(method = "extractContents", constant = @Constant(intValue = 117))
+	@ModifyConstant(method = "centerIfNeeded", constant = @Constant(intValue = 117))
 	private int useInsideCenterX(int vanillaCenter) {
 
 		return AdvancementsWindow.getInsideWidth() / 2;
 	}
 
 
-	@ModifyConstant(method = "extractContents", constant = @Constant(intValue = 56))
+	@ModifyConstant(method = "centerIfNeeded", constant = @Constant(intValue = 56))
 	private int useInsideCenterY(int vanillaCenter) {
 
 		return AdvancementsWindow.getInsideHeight() / 2;
