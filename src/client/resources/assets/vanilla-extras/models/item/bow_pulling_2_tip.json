@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:item/bow_pulling_2",
+	"textures": {
+		"layer0": "minecraft:item/bow_pulling_2",
+		"layer1": "vanilla-extras:item/arrow_tip/bow_pulling_2"
+	}
+}

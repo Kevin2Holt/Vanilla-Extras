@@ -1,0 +1,17 @@
+{
+	"sources": [
+		{
+			"type": "minecraft:paletted_permutations",
+			"textures": [
+				"minecraft:item/axolotl_bucket"
+			],
+			"palette_key": "vanilla-extras:axolotl_bucket/key",
+			"permutations": {
+				"wild": "vanilla-extras:axolotl_bucket/wild",
+				"gold": "vanilla-extras:axolotl_bucket/gold",
+				"cyan": "vanilla-extras:axolotl_bucket/cyan",
+				"blue": "vanilla-extras:axolotl_bucket/blue"
+			}
+		}
+	]
+}
