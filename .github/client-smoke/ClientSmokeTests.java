@@ -146,12 +146,13 @@ public class ClientSmokeTests implements FabricClientGameTest {
 
 
 	// The button is found by its text key, so a renamed key would otherwise leave it showing unnoticed
+	// (a disabled button's text is styled gray, so only the contents are compared)
 	private static void checkReportButtonHidden(ClientGameTestContext context) {
 
 		context.runOnClient(client -> {
 			List<AbstractWidget> widgets = Screens.getWidgets(client.gui.screen());
 			AbstractWidget reportButton = widgets.stream()
-				.filter(widget -> widget.getMessage().equals(Component.translatable("menu.other_players")))
+				.filter(widget -> widget.getMessage().getContents().equals(Component.translatable("menu.other_players").getContents()))
 				.findFirst()
 				.orElseThrow(() -> new AssertionError("No Other Players button in the pause menu"));
 			if (reportButton.isVisible()) {
