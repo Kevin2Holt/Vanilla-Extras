@@ -11,7 +11,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.components.inventory.SlotGroup;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
@@ -20,7 +22,10 @@ import net.minecraft.client.gui.screens.achievement.StatsScreen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.MixinEnvironment;
+
+import java.util.List;
 
 // CI-only client checks (never shipped): every mixin applies, a world loads with the mod, and
 // the settings screens open. Screenshots are uploaded so the UI can be looked at.
@@ -120,6 +125,7 @@ public class ClientSmokeTests implements FabricClientGameTest {
 
 			context.setScreen(() -> new PauseScreen(true));
 			context.takeScreenshot("pause_menu");
+			checkReportButtonHidden(context);
 
 			context.setScreen(() -> new AdvancementsScreen(Minecraft.getInstance().player.connection.getAdvancements()));
 			context.waitTicks(10);
@@ -137,6 +143,30 @@ public class ClientSmokeTests implements FabricClientGameTest {
 		System.out.println("CLIENT SMOKE DONE all passed");
 	}
 
+
+
+	// The button is found by its text key, so a renamed key would otherwise leave it showing unnoticed
+	private static void checkReportButtonHidden(ClientGameTestContext context) {
+
+		context.runOnClient(client -> {
+			List<AbstractWidget> widgets = Screens.getWidgets(client.gui.screen());
+			AbstractWidget reportButton = widgets.stream()
+				.filter(widget -> widget.getMessage().equals(Component.translatable("menu.other_players")))
+				.findFirst()
+				.orElseThrow(() -> new AssertionError("No Other Players button in the pause menu"));
+			if (reportButton.isVisible()) {
+				throw new AssertionError("No Report Button left the button showing");
+			}
+
+			List<AbstractWidget> row = widgets.stream().filter(widget -> widget.isVisible() && widget.getY() == reportButton.getY()).toList();
+			int rowLeft = row.stream().mapToInt(AbstractWidget::getX).min().orElseThrow();
+			int rowRight = row.stream().mapToInt(widget -> widget.getX() + widget.getWidth()).max().orElseThrow();
+			if (Math.abs(rowLeft + rowRight - client.gui.screen().width) > 2) {
+				throw new AssertionError("Pause menu icon row is off center: " + rowLeft + " to " + rowRight);
+			}
+		});
+		System.out.println("CLIENT SMOKE report button hidden");
+	}
 
 
 	// Mouse Tweaks and Move in Menus, driven by real mouse and key input in the inventory screen
