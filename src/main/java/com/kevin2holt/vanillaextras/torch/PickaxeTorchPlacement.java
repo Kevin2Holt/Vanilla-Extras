@@ -5,7 +5,6 @@ import com.kevin2holt.vanillaextras.inventory.CarriedItemSearch;
 import com.kevin2holt.vanillaextras.inventory.ItemSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
@@ -22,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -113,16 +112,19 @@ public final class PickaxeTorchPlacement {
 	public static void sendPlaceSoundToPlayer(ServerPlayer player, BlockPos placedPos) {
 
 		BlockState placedState = player.level().getBlockState(placedPos);
-		SoundType soundType = placedState.getSoundType();
+		BlockSoundSet soundSet = placedState.getSounds(player.level());
+		if (soundSet.placeSound().isEmpty()) {
+			return;
+		}
 
 		player.connection.send(new ClientboundSoundPacket(
-			BuiltInRegistries.SOUND_EVENT.wrapAsHolder(soundType.getPlaceSound()),
+			soundSet.placeSound().get(),
 			SoundSource.BLOCKS,
 			placedPos.getX() + 0.5,
 			placedPos.getY() + 0.5,
 			placedPos.getZ() + 0.5,
-			(soundType.getVolume() + PLACE_SOUND_VOLUME_OFFSET) / PLACE_SOUND_VOLUME_DIVISOR,
-			soundType.getPitch() * PLACE_SOUND_PITCH_SCALE,
+			(soundSet.volume() + PLACE_SOUND_VOLUME_OFFSET) / PLACE_SOUND_VOLUME_DIVISOR,
+			soundSet.pitch() * PLACE_SOUND_PITCH_SCALE,
 			player.getRandom().nextLong()
 		));
 	}

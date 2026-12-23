@@ -1,8 +1,8 @@
 package com.kevin2holt.vanillaextras.client.mixin;
 
 import com.kevin2holt.vanillaextras.client.guifixes.AdvancementsWindow;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.network.chat.Component;
@@ -25,7 +25,8 @@ public abstract class AdvancementsScreenMixin extends Screen {
 	}
 
 
-	@Inject(method = "repositionElements", at = @At("HEAD"))
+	// "init" too: it centers the tabs before it calls repositionElements
+	@Inject(method = {"init", "repositionElements"}, at = @At("HEAD"))
 	private void resizeWindow(CallbackInfo callbackInfo) {
 
 		AdvancementsWindow.update(this.width, this.height);
@@ -75,8 +76,8 @@ public abstract class AdvancementsScreenMixin extends Screen {
 	}
 
 
-	@Redirect(method = "extractWindow", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V"))
-	private void drawResizableFrame(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
+	@Redirect(method = "extractWindow", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V"))
+	private void drawResizableFrame(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
 
 		if (AdvancementsWindow.isResized()) {
 			AdvancementsWindow.drawFrame(graphics, x, y);

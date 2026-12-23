@@ -22,7 +22,7 @@ public abstract class LoadingOverlayMixin {
 
 
 	// 1000 ms = vanilla's fade-out time
-	@ModifyConstant(method = "extractRenderState", constant = @Constant(floatValue = 1000.0F))
+	@ModifyConstant(method = "fadeOutAnim", constant = @Constant(floatValue = 1000.0F))
 	private float skipFadeOut(float fadeOutMs) {
 
 		return FeatureGate.isActive(GuiFixes.NO_TRANSITIONS) ? INSTANT_FADE_MS : fadeOutMs;
@@ -30,7 +30,7 @@ public abstract class LoadingOverlayMixin {
 
 
 	// 500 ms = vanilla's fade-in time
-	@ModifyConstant(method = "extractRenderState", constant = @Constant(floatValue = 500.0F))
+	@ModifyConstant(method = "fadeInAnim", constant = @Constant(floatValue = 500.0F))
 	private float skipFadeIn(float fadeInMs) {
 
 		return FeatureGate.isActive(GuiFixes.NO_TRANSITIONS) ? INSTANT_FADE_MS : fadeInMs;

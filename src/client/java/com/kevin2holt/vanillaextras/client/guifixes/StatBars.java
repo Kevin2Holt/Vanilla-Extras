@@ -10,7 +10,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistr
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
@@ -68,9 +68,9 @@ public final class StatBars {
 
 	public static void register() {
 
-		HudElementRegistry.replaceElement(VanillaHudElements.HEALTH_BAR, original -> (graphics, deltaTracker) -> {
+		HudElementRegistry.replaceElement(VanillaHudElements.HEALTH_BAR, original -> graphics -> {
 			if (!isStackingActive() || !drawStackedHealth(graphics)) {
-				original.extractRenderState(graphics, deltaTracker);
+				original.extractRenderState(graphics);
 			}
 		});
 		HudStatusBarHeightRegistry.replaceLeft(VanillaHudElements.HEALTH_BAR, original -> player -> {
@@ -80,9 +80,9 @@ public final class StatBars {
 			return player.getAbsorptionAmount() > 0 ? ROW_HEIGHT * 2 : ROW_HEIGHT;
 		});
 
-		HudElementRegistry.replaceElement(VanillaHudElements.ARMOR_BAR, original -> (graphics, deltaTracker) -> {
+		HudElementRegistry.replaceElement(VanillaHudElements.ARMOR_BAR, original -> graphics -> {
 			if (!isStackingActive() || !drawStackedArmor(graphics)) {
-				original.extractRenderState(graphics, deltaTracker);
+				original.extractRenderState(graphics);
 			}
 		});
 
@@ -145,7 +145,7 @@ public final class StatBars {
 
 		int containers = Math.min(ICONS_PER_ROW, Mth.ceil(getMaxHealth(player) / POINTS_PER_ICON));
 		for (int icon = 0; icon < containers; icon++) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, getHeartSprite("container", isHardcore, false), xLeft + icon * ICON_SPACING, yHealth, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
+			graphics.blitSprite(GuiPipeline.TEXTURED, getHeartSprite("container", isHardcore, false), xLeft + icon * ICON_SPACING, yHealth, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
 		}
 		int health = Mth.ceil(player.getHealth());
 		drawLayeredRow(graphics, xLeft, yHealth, health, containers, (x, y, layer, isHalf) -> drawHeart(graphics, x, y, layer, isHalf, heartType, isHardcore));
@@ -155,7 +155,7 @@ public final class StatBars {
 			int yAbsorption = yHealth - ROW_HEIGHT;
 			int absorptionIcons = absorption > POINTS_PER_LAYER ? ICONS_PER_ROW : Mth.ceil(absorption / (float) POINTS_PER_ICON);
 			for (int icon = 0; icon < absorptionIcons; icon++) {
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, getHeartSprite("container", isHardcore, false), xLeft + icon * ICON_SPACING, yAbsorption, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
+				graphics.blitSprite(GuiPipeline.TEXTURED, getHeartSprite("container", isHardcore, false), xLeft + icon * ICON_SPACING, yAbsorption, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
 			}
 			String absorptionType = heartType.equals("withered") ? heartType : "absorbing";
 			drawLayeredRow(graphics, xLeft, yAbsorption, absorption, absorptionIcons, (x, y, layer, isHalf) -> drawHeart(graphics, x, y, layer, isHalf, absorptionType, isHardcore));
@@ -190,11 +190,11 @@ public final class StatBars {
 		int yArmor = graphics.guiHeight() - VANILLA_HEALTH_Y_FROM_BOTTOM - (vanillaHealthRows - 1) * vanillaRowHeight - ROW_HEIGHT;
 
 		for (int icon = 0; icon < ICONS_PER_ROW; icon++) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARMOR_EMPTY_SPRITE, xLeft + icon * ICON_SPACING, yArmor, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
+			graphics.blitSprite(GuiPipeline.TEXTURED, ARMOR_EMPTY_SPRITE, xLeft + icon * ICON_SPACING, yArmor, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
 		}
 		drawLayeredRow(graphics, xLeft, yArmor, armor, ICONS_PER_ROW, (x, y, layer, isHalf) -> {
 			if (layer == 0) {
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, isHalf ? ARMOR_HALF_SPRITE : ARMOR_FULL_SPRITE, x, y, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
+				graphics.blitSprite(GuiPipeline.TEXTURED, isHalf ? ARMOR_HALF_SPRITE : ARMOR_FULL_SPRITE, x, y, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
 			} else {
 				PixelIcons.drawIcon(graphics, PixelIcons.CHESTPLATE, x, y, getLayerColor(layer), isHalf);
 			}
@@ -204,7 +204,7 @@ public final class StatBars {
 	}
 
 
-	private static void drawToughness(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+	private static void drawToughness(GuiGraphicsExtractor graphics) {
 
 		Player player = getHudPlayer();
 		if (!isStackingActive() || player == null) {
@@ -243,7 +243,7 @@ public final class StatBars {
 
 
 	// Vanilla skips the food bar while the mount's hearts are showing; draw it above them
-	private static void drawMountFood(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+	private static void drawMountFood(GuiGraphicsExtractor graphics) {
 
 		if (!isMountFoodShown()) {
 			return;
@@ -310,7 +310,7 @@ public final class StatBars {
 
 		// Status hearts (poison, wither, frozen) and absorption keep their own look on every layer
 		if (layer == 0 || !heartType.isEmpty()) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, getHeartSprite(heartType, isHardcore, isHalf), x, y, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
+			graphics.blitSprite(GuiPipeline.TEXTURED, getHeartSprite(heartType, isHardcore, isHalf), x, y, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
 		} else {
 			PixelIcons.drawIcon(graphics, PixelIcons.HEART, x, y, getLayerColor(layer), isHalf);
 		}

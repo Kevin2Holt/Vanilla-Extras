@@ -12,10 +12,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.item.ItemTintSource;
-import net.minecraft.client.color.item.ItemTintSources;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.MapRenderState;
+import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -65,7 +66,7 @@ public final class ItemFixes {
 
 	public static void register() {
 
-		ItemTintSources.ID_MAPPER.put(LOADED_ARROW_TINT, LoadedArrowTint.MAP_CODEC);
+		Registry.register(BuiltInClientRegistries.ITEM_TINT_SOURCE_TYPE, LOADED_ARROW_TINT, LoadedArrowTint.MAP_CODEC);
 
 		ClientPlayNetworking.registerGlobalReceiver(LoadedArrowPayload.TYPE, (payload, context) -> {
 			if (payload.arrow().isEmpty()) {

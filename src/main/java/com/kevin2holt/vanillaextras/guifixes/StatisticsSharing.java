@@ -6,11 +6,13 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.serialization.MapCodec;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -20,6 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.stats.Stat;
 import net.minecraft.stats.StatType;
 import net.minecraft.stats.Stats;
@@ -45,6 +49,28 @@ public final class StatisticsSharing {
 	private static final SimpleCommandExceptionType NO_PERMISSION = new SimpleCommandExceptionType(Component.literal("You can only look up your own statistics"));
 
 	private static final Map<UUID, Long> LAST_SHARE_TIMES = new ConcurrentHashMap<>();
+
+
+	// Hides /statistics while the fix is off. The game only accepts PermissionChecks as command
+	// requirements, and rejects plain conditions when the world loads.
+	private static final class FeatureEnabledCheck implements PermissionCheck {
+		private static final FeatureEnabledCheck INSTANCE = new FeatureEnabledCheck();
+		private static final MapCodec<FeatureEnabledCheck> MAP_CODEC = MapCodec.unit(INSTANCE);
+
+
+		@Override
+		public boolean check(PermissionSet source) {
+
+			return GuiFixes.IMPROVED_STATISTICS.isEnabled();
+		}
+
+
+		@Override
+		public MapCodec<FeatureEnabledCheck> codec() {
+
+			return MAP_CODEC;
+		}
+	}
 
 
 	private StatisticsSharing() {
@@ -109,7 +135,7 @@ public final class StatisticsSharing {
 	private static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
 
 		dispatcher.register(Commands.literal("statistics")
-			.requires(source -> GuiFixes.IMPROVED_STATISTICS.isEnabled())
+			.requires(Commands.hasPermission(FeatureEnabledCheck.INSTANCE))
 			.then(Commands.argument("targets", EntityArgument.players())
 				.then(Commands.argument("stat", ObjectiveCriteriaArgument.criteria())
 					.executes(StatisticsSharing::runStatisticsCommand))));
@@ -125,7 +151,7 @@ public final class StatisticsSharing {
 			throw NOT_A_STAT.create();
 		}
 
-		boolean isGamemaster = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+		boolean isGamemaster = Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source);
 		for (ServerPlayer target : targets) {
 			if (!isGamemaster && target != source.getPlayer()) {
 				throw NO_PERMISSION.create();

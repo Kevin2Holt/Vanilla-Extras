@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerTabOverlayMixin {
 
 	// 13 = the room vanilla leaves for the ping icon in each slot
-	@ModifyConstant(method = "extractRenderState", constant = @Constant(intValue = 13))
+	@ModifyConstant(method = "extractContents", constant = @Constant(intValue = 13))
 	private int widenPingColumn(int pingColumnWidth) {
 
 		return pingColumnWidth + PlayerPingDisplay.getExtraColumnWidth();

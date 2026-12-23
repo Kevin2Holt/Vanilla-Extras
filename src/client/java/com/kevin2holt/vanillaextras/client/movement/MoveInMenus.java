@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.entity.player.Input;
 
 // Walk, jump, and sprint while a menu that doesn't pause the game is open. Opening a screen
@@ -45,6 +46,23 @@ public final class MoveInMenus {
 			ALLOW_SNEAK.get() && isPhysicallyDown(options.keyShift),
 			isPhysicallyDown(options.keySprint)
 		);
+	}
+
+
+	// Menus also use Space and the arrow keys to select and move between slots and buttons. While
+	// one of those keys is moving the player, the menu must not react to it as well.
+	public static boolean shouldHideKeyFromMenu(Minecraft client, KeyEvent event) {
+
+		boolean isMenuKey = event.isSelection() || event.isLeft() || event.isRight() || event.isUp() || event.isDown();
+		Screen screen = client.gui.screen();
+		if (!isMenuKey || !isMovementAllowed(screen) || screen.isInputCaptured()) {
+			return false;
+		}
+
+		Options options = client.options;
+		return options.keyUp.matches(event) || options.keyDown.matches(event) || options.keyLeft.matches(event) || options.keyRight.matches(event)
+			|| (ALLOW_JUMP.get() && options.keyJump.matches(event))
+			|| (ALLOW_SNEAK.get() && options.keyShift.matches(event));
 	}
 
 

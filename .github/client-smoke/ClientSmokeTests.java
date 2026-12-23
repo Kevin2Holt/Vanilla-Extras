@@ -3,13 +3,18 @@ package com.kevin2holt.vanillaextras.clientsmoke;
 import com.kevin2holt.vanillaextras.client.FeatureGate;
 import com.kevin2holt.vanillaextras.client.settings.SettingsMenu;
 import com.kevin2holt.vanillaextras.toolsaver.ToolSaver;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.achievement.StatsScreen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
@@ -20,6 +25,8 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 // CI-only client checks (never shipped): every mixin applies, a world loads with the mod, and
 // the settings screens open. Screenshots are uploaded so the UI can be looked at.
 public class ClientSmokeTests implements FabricClientGameTest {
+	private static final int HOTBAR_MENU_SLOT = 36;// first hotbar slot in the inventory screen
+	private static final int INPUT_WAIT_TICKS = 10;// also keeps two presses from counting as a double press
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -106,6 +113,11 @@ public class ClientSmokeTests implements FabricClientGameTest {
 			context.setScreen(() -> new InventoryScreen(context.computeOnClient(client -> client.player)));
 			context.takeScreenshot("inventory");
 
+			checkContainerInput(context, server);
+
+			server.runCommand("statistics @p minecraft.custom:minecraft.jump");
+			System.out.println("CLIENT SMOKE /statistics runs");
+
 			context.setScreen(() -> new PauseScreen(true));
 			context.takeScreenshot("pause_menu");
 
@@ -125,6 +137,102 @@ public class ClientSmokeTests implements FabricClientGameTest {
 		System.out.println("CLIENT SMOKE DONE all passed");
 	}
 
+
+
+	// Mouse Tweaks and Move in Menus, driven by real mouse and key input in the inventory screen
+	private static void checkContainerInput(ClientGameTestContext context, TestServerContext server) {
+
+		server.runCommand("gamemode survival @a");
+		server.runCommand("clear @a");
+		server.runCommand("item replace entity @p hotbar.0 with minecraft:diamond 5");
+		context.waitTicks(INPUT_WAIT_TICKS);
+		context.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
+		context.waitTicks(INPUT_WAIT_TICKS);
+
+		TestInput input = context.getInput();
+		moveCursorToSlot(context, HOTBAR_MENU_SLOT);
+		input.scroll(-1);
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertDiamonds(server, "wheel moves one item", 0, 4, 9, 1);
+
+		input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(INPUT_WAIT_TICKS);
+		moveCursorToSlot(context, 20);
+		input.holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		context.waitTicks(1);
+		moveCursorToSlot(context, 21);
+		context.waitTicks(1);
+		input.releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertDiamonds(server, "right-drag drops one per slot", 0, 0, 20, 1, 21, 1);
+
+		moveCursorToSlot(context, HOTBAR_MENU_SLOT);
+		input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertDiamonds(server, "stack put back", 0, 2);
+
+		// Enter picks up the selected slot; Space is the jump key, so Move in Menus keeps it from doing the same
+		context.runOnClient(client -> {
+			for (GuiEventListener child : client.gui.screen().children()) {
+				if (child instanceof SlotGroup group && findSlotWidget(group, HOTBAR_MENU_SLOT) != null) {
+					client.gui.screen().setFocused(group);
+					group.setFocused(findSlotWidget(group, HOTBAR_MENU_SLOT));
+				}
+			}
+		});
+		input.pressKey(InputConstants.KEY_RETURN);
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertDiamonds(server, "Enter picks up the selected slot", 0, 0);
+		input.pressKey(InputConstants.KEY_RETURN);
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertDiamonds(server, "Enter puts it back", 0, 2);
+		input.pressKey(InputConstants.KEY_SPACE);
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertDiamonds(server, "Space leaves the selected slot alone", 0, 2);
+	}
+
+
+	private static void moveCursorToSlot(ClientGameTestContext context, int menuSlot) {
+
+		double[] cursorPos = context.computeOnClient(client -> {
+			for (GuiEventListener child : client.gui.screen().children()) {
+				SlotWidget widget = child instanceof SlotGroup group ? findSlotWidget(group, menuSlot) : null;
+				if (widget != null) {
+					double scale = client.getWindow().getGuiScale();
+					return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
+				}
+			}
+			throw new AssertionError("No slot " + menuSlot + " on screen");
+		});
+		context.getInput().setCursorPos(cursorPos[0], cursorPos[1]);
+	}
+
+
+	private static SlotWidget findSlotWidget(SlotGroup group, int menuSlot) {
+
+		return group.children().stream().filter(widget -> widget.slot().index == menuSlot).findFirst().orElse(null);
+	}
+
+
+	// slotsAndCounts: inventory slot, expected diamond count, repeated
+	private static void assertDiamonds(TestServerContext server, String checkName, int... slotsAndCounts) {
+
+		String mismatches = server.computeOnServer(minecraftServer -> {
+			ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+			StringBuilder found = new StringBuilder();
+			for (int index = 0; index < slotsAndCounts.length; index += 2) {
+				int count = player.getInventory().getItem(slotsAndCounts[index]).getCount();
+				if (count != slotsAndCounts[index + 1]) {
+					found.append(" slot ").append(slotsAndCounts[index]).append(" has ").append(count).append(", expected ").append(slotsAndCounts[index + 1]);
+				}
+			}
+			return found.toString();
+		});
+		if (!mismatches.isEmpty()) {
+			throw new AssertionError(checkName + ":" + mismatches);
+		}
+		System.out.println("CLIENT SMOKE " + checkName);
+	}
 
 
 	// A failed command is logged, not fatal: these only set up screenshots

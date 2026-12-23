@@ -163,13 +163,13 @@ public class ImprovedStatsScreen extends StatsScreen {
 
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 
 		if (this.shareButton != null) {
 			this.shareButton.active = this.getSelectedRow() != null && ClientPlayNetworking.canSend(ShareStatPayload.TYPE);
 		}
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 		if (this.isLoading) {
 			graphics.centeredText(this.font, Component.translatable("multiplayer.downloadingStats"), this.width / 2, this.height / 2, PENDING_TEXT_COLOR);
 		}
@@ -304,7 +304,7 @@ public class ImprovedStatsScreen extends StatsScreen {
 
 
 			@Override
-			public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
+			public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
 
 				int index = StatList.this.children().indexOf(this);
 				int color = index % 2 == 0 ? ROW_TEXT_COLOR : ROW_ALT_TEXT_COLOR;

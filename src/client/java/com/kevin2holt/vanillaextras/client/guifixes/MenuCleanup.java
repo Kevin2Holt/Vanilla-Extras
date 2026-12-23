@@ -44,7 +44,7 @@ public final class MenuCleanup {
 			return;
 		}
 
-		reportButton.visible = false;
+		reportButton.setVisible(false);
 		reportButton.active = false;
 
 		// Shift the rest of the row by half the space the hidden button left

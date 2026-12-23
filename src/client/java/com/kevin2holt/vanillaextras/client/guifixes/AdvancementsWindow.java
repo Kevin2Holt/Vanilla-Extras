@@ -3,7 +3,7 @@ package com.kevin2holt.vanillaextras.client.guifixes;
 import com.kevin2holt.vanillaextras.client.FeatureGate;
 import com.kevin2holt.vanillaextras.feature.GuiFixes;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 // Improved Advancements Screen: the advancements window's size, which the advancement screen
@@ -123,6 +123,6 @@ public final class AdvancementsWindow {
 
 	private static void drawPiece(GuiGraphicsExtractor graphics, int x, int y, int u, int v, int width, int height) {
 
-		graphics.blit(RenderPipelines.GUI_TEXTURED, WINDOW_TEXTURE, x, y, u, v, width, height, TEXTURE_SIZE, TEXTURE_SIZE);
+		graphics.blit(GuiPipeline.TEXTURED, WINDOW_TEXTURE, x, y, u, v, width, height, TEXTURE_SIZE, TEXTURE_SIZE);
 	}
 }

@@ -84,7 +84,7 @@ public final class Zoom {
 		}
 
 		double factor = scrollY > 0 ? SCROLL_STEP : 1 / SCROLL_STEP;
-		targetMagnification = Mth.clamp(targetMagnification * factor, 1, MAX_MAGNIFICATION);
+		targetMagnification = Math.clamp(targetMagnification * factor, 1, MAX_MAGNIFICATION);
 		return true;
 	}
 
