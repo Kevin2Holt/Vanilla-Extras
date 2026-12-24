@@ -12,7 +12,7 @@ public final class ModKeys {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, "main"));
 	private static final int UNBOUND = InputConstants.UNKNOWN.getValue();
 
-	public static final KeyMapping ZOOM = register("zoom", InputConstants.KEY_C);
+	public static final KeyMapping ZOOM = register("zoom", InputConstants.KEY_Z);
 	public static final KeyMapping AUTO_RUN = register("autoRun", InputConstants.KEY_V);
 	public static final KeyMapping TOGGLE_AUTO_SPRINT = register("toggleAutoSprint", UNBOUND);
 	public static final KeyMapping TOGGLE_FAST_BREAKING = register("toggleFastBreaking", UNBOUND);

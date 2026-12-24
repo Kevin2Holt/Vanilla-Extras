@@ -3,7 +3,7 @@ package com.kevin2holt.vanillaextras.collect;
 import com.kevin2holt.vanillaextras.feature.ModFeatures;
 import com.kevin2holt.vanillaextras.inventory.CarriedItemSearch;
 import com.kevin2holt.vanillaextras.network.PlayerOptions;
-import com.kevin2holt.vanillaextras.shulker.QuickShulkerAccess;
+import com.kevin2holt.vanillaextras.shulker.QuickContainerAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,7 +59,7 @@ public final class AutoCollect {
 
 		int startCount = stack.getCount();
 		for (ItemStack box : getMatchingBoxes(player.getInventory(), stack.getItem())) {
-			QuickShulkerAccess.insertIntoShulker(box, stack);
+			QuickContainerAccess.insertIntoShulker(box, stack);
 			if (stack.isEmpty()) {
 				break;
 			}

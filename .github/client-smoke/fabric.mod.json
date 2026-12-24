@@ -5,7 +5,8 @@
 	"environment": "client",
 	"entrypoints": {
 		"fabric-client-gametest": [
-			"com.kevin2holt.vanillaextras.clientsmoke.ClientSmokeTests"
+			"com.kevin2holt.vanillaextras.clientsmoke.ClientSmokeTests",
+			"com.kevin2holt.vanillaextras.clientsmoke.ClientFeatureTests"
 		]
 	}
 }

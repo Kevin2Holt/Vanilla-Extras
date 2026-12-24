@@ -69,6 +69,7 @@ jobs:
           tail -150 client.log
           grep 'CLIENT SMOKE' client.log || true
           grep -q 'CLIENT SMOKE DONE all passed' client.log
+          grep -q 'CLIENT SMOKE FEATURES DONE all passed' client.log
 
       - name: Upload screenshots and log
         if: always()

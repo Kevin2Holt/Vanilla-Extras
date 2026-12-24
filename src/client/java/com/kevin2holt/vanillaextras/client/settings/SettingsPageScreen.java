@@ -94,6 +94,8 @@ public class SettingsPageScreen extends OptionsSubScreen {
 	private void rebuildKeepingScroll() {
 
 		double scrollAmount = this.list == null ? 0 : this.list.scrollAmount();
+		// Vanilla only empties the screen, not this layout, and would add a second list under the old one
+		this.layout.removeChildren();
 		this.rebuildWidgets();
 		if (this.list != null) {
 			this.list.setScrollAmount(scrollAmount);

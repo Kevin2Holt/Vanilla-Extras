@@ -36,6 +36,10 @@ public class ClientSmokeTests implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 
+		if (ClientFeatureTests.isLimitedToOneCheck()) {
+			return;
+		}
+
 		// Loads every mixin target now, so a wrong method name fails here instead of in play
 		context.runOnClient(client -> MixinEnvironment.getCurrentEnvironment().audit());
 		System.out.println("CLIENT SMOKE mixin audit passed");
@@ -83,8 +87,8 @@ public class ClientSmokeTests implements FabricClientGameTest {
 			// Tool Saver: a pickaxe and chestplate at 1 durability are hidden, a fresh one is not
 			runCommands(server,
 				"clear @a",
-				"item replace entity @a weapon.mainhand with minecraft:diamond_pickaxe[minecraft:damage=1560]",
-				"item replace entity @a armor.chest with minecraft:diamond_chestplate[minecraft:damage=527]",
+				"item replace entity @a weapon.mainhand with minecraft:diamond_pickaxe[minecraft:damage=1560,minecraft:custom_name=Tester]",
+				"item replace entity @a armor.chest with minecraft:diamond_chestplate[minecraft:damage=527,minecraft:custom_name=Tester]",
 				"item replace entity @a weapon.offhand with minecraft:iron_pickaxe");
 			context.waitTicks(20);
 			String toolSaverResult = server.computeOnServer(minecraftServer -> {
@@ -100,7 +104,7 @@ public class ClientSmokeTests implements FabricClientGameTest {
 			System.out.println("CLIENT SMOKE tool saver hides saved items");
 			context.takeScreenshot("tool_saver");
 
-			// Items group and Quick Shulker Access tooltips/models
+			// Items group and Quick Container Access tooltips/models
 			runCommands(server,
 				"clear @a",
 				"give @p minecraft:axolotl_bucket[minecraft:axolotl/variant=lucy]",
@@ -182,7 +186,7 @@ public class ClientSmokeTests implements FabricClientGameTest {
 
 		TestInput input = context.getInput();
 		moveCursorToSlot(context, HOTBAR_MENU_SLOT);
-		input.scroll(-1);
+		input.scroll(1);
 		context.waitTicks(INPUT_WAIT_TICKS);
 		assertDiamonds(server, "wheel moves one item", 0, 4, 9, 1);
 
@@ -223,7 +227,13 @@ public class ClientSmokeTests implements FabricClientGameTest {
 	}
 
 
-	private static void moveCursorToSlot(ClientGameTestContext context, int menuSlot) {
+	static void moveCursorToSlot(ClientGameTestContext context, int menuSlot) {
+
+		moveCursorToSlot(context, menuSlot, 0);
+	}
+
+
+	static void moveCursorToSlot(ClientGameTestContext context, int menuSlot, int pixelsFromCenter) {
 
 		double[] cursorPos = context.computeOnClient(client -> {
 			for (GuiEventListener child : client.gui.screen().children()) {
@@ -235,11 +245,11 @@ public class ClientSmokeTests implements FabricClientGameTest {
 			}
 			throw new AssertionError("No slot " + menuSlot + " on screen");
 		});
-		context.getInput().setCursorPos(cursorPos[0], cursorPos[1]);
+		context.getInput().setCursorPos(cursorPos[0] + pixelsFromCenter, cursorPos[1] + pixelsFromCenter);
 	}
 
 
-	private static SlotWidget findSlotWidget(SlotGroup group, int menuSlot) {
+	static SlotWidget findSlotWidget(SlotGroup group, int menuSlot) {
 
 		return group.children().stream().filter(widget -> widget.slot().index == menuSlot).findFirst().orElse(null);
 	}
@@ -267,7 +277,7 @@ public class ClientSmokeTests implements FabricClientGameTest {
 
 
 	// A failed command is logged, not fatal: these only set up screenshots
-	private static void runCommands(TestServerContext server, String... commands) {
+	static void runCommands(TestServerContext server, String... commands) {
 
 		for (String command : commands) {
 			try {

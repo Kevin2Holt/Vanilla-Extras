@@ -9,10 +9,12 @@ import net.minecraft.util.ARGB;
 //     O	= outline (a darker shade of the color)
 //     F	= fill (the color)
 //     H	= highlight (a lighter shade)
+//     S	= shadow (a slightly darker shade)
 //     .	= nothing
 public final class PixelIcons {
 	public static final int ICON_SIZE = 9;
 	private static final float OUTLINE_SHADE = 0.45F;
+	private static final float SHADOW_SHADE = 0.7F;
 	private static final float HIGHLIGHT_MIX = 0.5F;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int HALF_ICON_COLUMNS = 5;
@@ -42,16 +44,20 @@ public final class PixelIcons {
 	};
 
 	public static final String[] SHIELD = {
-		"..OOOOO..",
-		".OHFFFFO.",
-		"OHFFFFFFO",
-		"OHFFFFFFO",
-		"OFFFFFFFO",
-		".OFFFFFO.",
-		"..OFFFO..",
-		"...OFO...",
+		".OOOOOOO.",
+		"OHHHFFFFO",
+		"OHFFFFFSO",
+		"OHFFFFFSO",
+		"OFFFFFFSO",
+		".OFFFFSO.",
+		"..OFFSO..",
+		"...OSO...",
 		"....O...."
 	};
+
+	// Vanilla's armor bar colors, so new icons can sit next to it
+	public static final Palette ARMOR_PALETTE = new Palette(0xFF000000, 0xFFB8B9C4, 0xFFE6E7F2, 0xFF696A70);
+	public static final Palette EMPTY_ARMOR_PALETTE = new Palette(0xFF000000, 0xFF3D3D3D, 0xFF3D3D3D, 0xFF3D3D3D);
 
 
 	private PixelIcons() {
@@ -60,8 +66,12 @@ public final class PixelIcons {
 
 	public static void drawIcon(GuiGraphicsExtractor graphics, String[] mask, int x, int y, int color, boolean isHalf) {
 
-		int outlineColor = ARGB.color(ARGB.alpha(color), (int) (ARGB.red(color) * OUTLINE_SHADE), (int) (ARGB.green(color) * OUTLINE_SHADE), (int) (ARGB.blue(color) * OUTLINE_SHADE));
-		int highlightColor = ARGB.srgbLerp(HIGHLIGHT_MIX, color, WHITE);
+		drawIcon(graphics, mask, x, y, Palette.of(color), isHalf);
+	}
+
+
+	public static void drawIcon(GuiGraphicsExtractor graphics, String[] mask, int x, int y, Palette palette, boolean isHalf) {
+
 		int lastColumn = isHalf ? HALF_ICON_COLUMNS : ICON_SIZE;
 
 		for (int row = 0; row < mask.length; row++) {
@@ -77,9 +87,10 @@ public final class PixelIcons {
 				}
 
 				int pixelColor = switch (pixel) {
-					case 'O' -> outlineColor;
-					case 'F' -> color;
-					case 'H' -> highlightColor;
+					case 'O' -> palette.outline();
+					case 'F' -> palette.fill();
+					case 'H' -> palette.highlight();
+					case 'S' -> palette.shadow();
 					default -> 0;
 				};
 				if (pixelColor != 0) {
@@ -91,18 +102,19 @@ public final class PixelIcons {
 	}
 
 
-	// Just the outline, for an empty slot in a bar
-	public static void drawOutline(GuiGraphicsExtractor graphics, String[] mask, int x, int y, int color) {
 
-		for (int row = 0; row < mask.length; row++) {
-			for (int column = 0; column < ICON_SIZE; column++) {
-				char pixel = mask[row].charAt(column);
-				if (pixel == 'O') {
-					graphics.fill(x + column, y + row, x + column + 1, y + row + 1, color);
-				} else if (pixel != '.') {
-					graphics.fill(x + column, y + row, x + column + 1, y + row + 1, ARGB.color(ARGB.alpha(color) / 3, 0, 0, 0));
-				}
-			}
+	public record Palette(int outline, int fill, int highlight, int shadow) {
+
+		// Shades of one color
+		static Palette of(int color) {
+
+			return new Palette(darken(color, OUTLINE_SHADE), color, ARGB.srgbLerp(HIGHLIGHT_MIX, color, WHITE), darken(color, SHADOW_SHADE));
+		}
+
+
+		private static int darken(int color, float shade) {
+
+			return ARGB.color(ARGB.alpha(color), (int) (ARGB.red(color) * shade), (int) (ARGB.green(color) * shade), (int) (ARGB.blue(color) * shade));
 		}
 	}
 }

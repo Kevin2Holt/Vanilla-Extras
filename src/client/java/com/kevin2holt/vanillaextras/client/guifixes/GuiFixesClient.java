@@ -14,9 +14,9 @@ import java.util.Map;
 public final class GuiFixesClient {
 
 	private static final Map<SubFeature, String> FIX_DESCRIPTIONS = Map.ofEntries(
-		Map.entry(GuiFixes.MOUNT_HUD, "While riding, your food bar stays visible above the mount's hearts, and the jump bar replaces the experience bar only while you charge a jump."),
-		Map.entry(GuiFixes.STACKED_STAT_BARS, "Health, absorption, armor, and toughness past 20 stack in one row in a new color per layer, with a count. Adds a toughness bar above food."),
-		Map.entry(GuiFixes.FOOD_STATS_PREVIEW, "Food tooltips list hunger and saturation. The hunger bar shows saturation (gold outline), exhaustion (faint bar), and what held food would restore. Exact values need the mod on the server."),
+		Map.entry(GuiFixes.MOUNT_HUD, "While riding, your food bar stays in its usual place with the mount's hearts above it, and the jump bar replaces the experience bar only while you charge a jump."),
+		Map.entry(GuiFixes.STACKED_STAT_BARS, "Health, absorption, armor, and toughness past 20 stack in one row in a new color per layer, with a count. Lost extra hearts flash before they go. Adds a toughness bar above the armor bar."),
+		Map.entry(GuiFixes.FOOD_STATS_PREVIEW, "Food tooltips list hunger and saturation. The hunger bar shows saturation (gold outline), exhaustion (faint bar), and flashes what held food would add. Exact values need the mod on the server."),
 		Map.entry(GuiFixes.EFFECT_TIMERS, "Time left under each effect icon in the top-right corner."),
 		Map.entry(GuiFixes.PLAYER_PING_DISPLAY, "The tab list shows each player's ping in milliseconds, color-coded, instead of signal bars."),
 		Map.entry(GuiFixes.SLEEP_COUNTDOWN, "When a bed says you can only sleep at night, it also says how long until you can."),

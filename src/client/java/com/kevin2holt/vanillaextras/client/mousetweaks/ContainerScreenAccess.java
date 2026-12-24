@@ -16,12 +16,4 @@ public interface ContainerScreenAccess {
 
 	// Sends a normal click, exactly as if the player had clicked the slot
 	void vanillaExtras$clickSlot(Slot slot, int button, ContainerInput input);
-
-
-	// Ends vanilla's drag-to-spread so a tweak can take over the drag
-	void vanillaExtras$cancelQuickCraft();
-
-
-	// Vanilla's drag-to-spread has already claimed at least one slot
-	boolean vanillaExtras$isQuickCraftSpreading();
 }

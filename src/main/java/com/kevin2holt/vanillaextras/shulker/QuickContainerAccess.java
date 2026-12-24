@@ -27,26 +27,31 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 
-// Quick Shulker Access, server side: shulker boxes and ender chest items in your inventory work
+// Quick Container Access, server side: shulker boxes and ender chest items in your inventory work
 // like bundles. Right-click one with an item to put it in; right-click it with an empty cursor
 // to take out the picked stack (picked by scrolling over it). Holding a shulker box,
 // right-click a slot to put that slot's items in, or an empty slot to take the picked stack out.
+// Bundles need nothing here: the client turns their clicks into the ones vanilla already has.
 //
 // Only for players whose modded client turned it on: a vanilla client would get out of step,
 // since it expects vanilla's swap. The client predicts the same moves through clientPermission.
-public final class QuickShulkerAccess {
+public final class QuickContainerAccess {
 	public static final int SHULKER_SIZE = 27;
 	private static final int SYNC_INTERVAL_TICKS = 10;
 	public static final int NO_SELECTION = -1;
+	public static final int CURSOR_SLOT = -1;// stands in for the menu slot when the container is on the cursor
 
-	private static final Map<UUID, Map<Integer, Integer>> SELECTIONS = new ConcurrentHashMap<>();
+	// Which stored stack each player picked, by the container's menu slot. In singleplayer both
+	// sides run in one program, so each needs its own copy.
+	private static final Map<UUID, Map<Integer, Integer>> SERVER_SELECTIONS = new ConcurrentHashMap<>();
+	private static final Map<UUID, Map<Integer, Integer>> CLIENT_SELECTIONS = new ConcurrentHashMap<>();
 	private static final Map<UUID, List<ItemStack>> LAST_SENT_ENDER_CHEST = new ConcurrentHashMap<>();
 
 	// Set by the client: whether its own (predicted) clicks should act like the server's
 	private static BooleanSupplier clientPermission = () -> false;
 
 
-	private QuickShulkerAccess() {
+	private QuickContainerAccess() {
 	}
 
 
@@ -56,15 +61,18 @@ public final class QuickShulkerAccess {
 		PayloadTypeRegistry.clientboundPlay().register(EnderChestContentsPayload.TYPE, EnderChestContentsPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(ContainerItemSelectPayload.TYPE, (payload, context) -> {
-			setSelection(context.player().getUUID(), payload.menuSlot(), payload.contentIndex());
+			boolean isRealSlot = payload.menuSlot() >= CURSOR_SLOT && payload.menuSlot() < context.player().containerMenu.slots.size();
+			if (isRealSlot) {
+				setSelection(context.player(), payload.menuSlot(), payload.contentIndex());
+			}
 		});
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			SELECTIONS.remove(handler.player.getUUID());
+			SERVER_SELECTIONS.remove(handler.player.getUUID());
 			LAST_SENT_ENDER_CHEST.remove(handler.player.getUUID());
 		});
 
-		ServerTickEvents.END_SERVER_TICK.register(QuickShulkerAccess::syncEnderChests);
+		ServerTickEvents.END_SERVER_TICK.register(QuickContainerAccess::syncEnderChests);
 	}
 
 
@@ -75,9 +83,9 @@ public final class QuickShulkerAccess {
 
 
 	// Also called by the client for its own predicted clicks, so both sides take the same stack
-	public static void setSelection(UUID playerId, int menuSlot, int contentIndex) {
+	public static void setSelection(Player player, int menuSlot, int contentIndex) {
 
-		SELECTIONS.computeIfAbsent(playerId, uuid -> new ConcurrentHashMap<>()).put(menuSlot, contentIndex);
+		getSelections(player).computeIfAbsent(player.getUUID(), uuid -> new ConcurrentHashMap<>()).put(menuSlot, contentIndex);
 	}
 
 
@@ -104,7 +112,7 @@ public final class QuickShulkerAccess {
 			int moved = contents.insert(carried);
 			playSound(player, moved > 0);
 		} else {
-			ItemStack taken = contents.takeSelected(getSelection(player, slot.index));
+			ItemStack taken = contents.takeSelected(useSelection(player, slot.index));
 			if (!taken.isEmpty()) {
 				carriedAccess.set(taken);
 				playSound(player, true);
@@ -141,7 +149,7 @@ public final class QuickShulkerAccess {
 			}
 			playSound(player, moved > 0);
 		} else {
-			ItemStack taken = contents.takeSelected(NO_SELECTION);
+			ItemStack taken = contents.takeSelected(useSelection(player, CURSOR_SLOT));
 			if (!taken.isEmpty()) {
 				ItemStack remainder = slot.safeInsert(taken);
 				if (!remainder.isEmpty()) {
@@ -178,21 +186,29 @@ public final class QuickShulkerAccess {
 
 	private static boolean isAllowed(Player player) {
 
-		if (!ModFeatures.QUICK_SHULKER_ACCESS.isEnabled()) {
+		if (!ModFeatures.QUICK_CONTAINER_ACCESS.isEnabled()) {
 			return false;
 		}
 		if (player instanceof ServerPlayer serverPlayer) {
-			return PlayerOptions.isFeatureOn(serverPlayer, ModFeatures.QUICK_SHULKER_ACCESS);
+			return PlayerOptions.isFeatureOn(serverPlayer, ModFeatures.QUICK_CONTAINER_ACCESS);
 		}
 
 		return player.level().isClientSide() && clientPermission.getAsBoolean();
 	}
 
 
-	private static int getSelection(Player player, int menuSlot) {
+	private static Map<UUID, Map<Integer, Integer>> getSelections(Player player) {
 
-		Map<Integer, Integer> playerSelections = SELECTIONS.get(player.getUUID());
-		return playerSelections == null ? NO_SELECTION : playerSelections.getOrDefault(menuSlot, NO_SELECTION);
+		return player.level().isClientSide() ? CLIENT_SELECTIONS : SERVER_SELECTIONS;
+	}
+
+
+	// Each pick counts once: after its stack comes out, the next one is the default again
+	private static int useSelection(Player player, int menuSlot) {
+
+		Map<Integer, Integer> playerSelections = getSelections(player).get(player.getUUID());
+		Integer contentIndex = playerSelections == null ? null : playerSelections.remove(menuSlot);
+		return contentIndex == null ? NO_SELECTION : contentIndex;
 	}
 
 
@@ -213,12 +229,12 @@ public final class QuickShulkerAccess {
 	// Keeps each opted-in player's view of their ender chest current
 	private static void syncEnderChests(MinecraftServer server) {
 
-		if (server.getTickCount() % SYNC_INTERVAL_TICKS != 0 || !ModFeatures.QUICK_SHULKER_ACCESS.isEnabled()) {
+		if (server.getTickCount() % SYNC_INTERVAL_TICKS != 0 || !ModFeatures.QUICK_CONTAINER_ACCESS.isEnabled()) {
 			return;
 		}
 
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			if (!PlayerOptions.isFeatureOn(player, ModFeatures.QUICK_SHULKER_ACCESS) || !ServerPlayNetworking.canSend(player, EnderChestContentsPayload.TYPE)) {
+			if (!PlayerOptions.isFeatureOn(player, ModFeatures.QUICK_CONTAINER_ACCESS) || !ServerPlayNetworking.canSend(player, EnderChestContentsPayload.TYPE)) {
 				continue;
 			}
 

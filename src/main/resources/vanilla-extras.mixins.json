@@ -13,6 +13,7 @@
 		"ItemEntityMixin",
 		"ItemMixin",
 		"LivingEntityToolSaverMixin",
+		"PlayerToolSaverMixin",
 		"ServerCommonPacketListenerImplAccessor",
 		"ServerGamePacketListenerImplMixin",
 		"ServerPlayerGameModeMixin",

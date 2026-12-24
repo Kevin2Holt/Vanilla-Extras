@@ -11,6 +11,7 @@ import com.kevin2holt.vanillaextras.toolsaver.ToolSaver;
 import com.kevin2holt.vanillaextras.toolsaver.ToolSaverTier;
 import com.kevin2holt.vanillaextras.toolsaver.ToolSaverType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -41,6 +43,7 @@ public final class ToolSaverClient {
 	public static final IntSetting WARNING_PERCENT = new IntSetting(FEATURE_KEY, "warningPercent", 1, 1, 50);
 	public static final IntSetting WARNING_FLAT = new IntSetting(FEATURE_KEY, "warningDurability", 10, 2, 250);
 	public static final BooleanSetting BREAK_SOUND = new BooleanSetting(FEATURE_KEY, "breakSound", false);
+	public static final BooleanSetting SHOW_DURABILITY = new BooleanSetting(FEATURE_KEY, "showDurability", true);
 
 	private static final List<EquipmentSlot> WATCHED_SLOTS = List.of(
 		EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
@@ -62,6 +65,7 @@ public final class ToolSaverClient {
 
 		ToolSaver.setClientCheck(ToolSaverClient::isHiddenOnClient);
 		ClientTickEvents.END_CLIENT_TICK.register(ToolSaverClient::tick);
+		ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> addDurabilityLine(stack, type, lines));
 		SettingsMenu.registerPage(ModFeatures.TOOL_SAVER, ToolSaverClient::buildPage);
 	}
 
@@ -166,6 +170,16 @@ public final class ToolSaverClient {
 	}
 
 
+	// Worded like vanilla's own line, which advanced tooltips already add to damaged items
+	private static void addDurabilityLine(ItemStack stack, TooltipFlag type, List<Component> lines) {
+
+		boolean isShownByVanilla = type.isAdvanced() && stack.isDamaged();
+		if (stack.isDamageableItem() && !isShownByVanilla && SHOW_DURABILITY.get() && FeatureGate.isActive(ModFeatures.TOOL_SAVER)) {
+			lines.add(Component.translatable("item.durability", ToolSaver.getDurabilityLeft(stack), stack.getMaxDamage()));
+		}
+	}
+
+
 	private static void playDing(Minecraft minecraft) {
 
 		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, DING_PITCH, DING_VOLUME));
@@ -181,7 +195,7 @@ public final class ToolSaverClient {
 	private static void buildPage(SettingsPageBuilder page) {
 
 		page.addToggle(WARNINGS, Component.literal("Low durability warning"),
-			Component.literal("Ding and show a message when a protected item drops below the threshold."));
+			Component.literal("Ding and show a message when an item it saves drops below the threshold."));
 		page.addChoice(WARNING_MODE, Component.literal("Warn at"),
 			List.of(Component.literal("Percent left"), Component.literal("Durability left")),
 			Component.literal("Measure the threshold as a percent of the item's full durability, or as a flat number."));
@@ -189,8 +203,12 @@ public final class ToolSaverClient {
 		page.addSlider(WARNING_FLAT, Component.literal("Durability"), value -> Component.literal(value + " left"));
 		page.addToggle(BREAK_SOUND, Component.literal("Break sound at 1 durability"),
 			Component.literal("Also play the item break sound when an item is saved. Nothing actually breaks."));
-		page.addToggle(ToolSaver.NAMED_ONLY, Component.literal("Only named items"),
-			Component.literal("Only protect items you renamed (on an anvil or with a name tag)."));
+		page.addToggle(ToolSaver.NAMED_ONLY, Component.literal("Only save named items"),
+			Component.literal("Only save items you renamed on an anvil. With \"Only save enchanted items\" also on, an item has to be both."));
+		page.addToggle(ToolSaver.ENCHANTED_ONLY, Component.literal("Only save enchanted items"),
+			Component.literal("Only save items with an enchantment. With \"Only save named items\" also on, an item has to be both."));
+		page.addToggle(SHOW_DURABILITY, Component.literal("Durability in tooltips"),
+			Component.literal("Shows the durability left on every tool and armor piece, without the rest of the advanced tooltips (F3 + H)."));
 
 		page.addSection(Component.literal("Materials"), section -> {
 			for (ToolSaverTier tier : ToolSaverTier.values()) {

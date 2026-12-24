@@ -10,7 +10,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -22,29 +21,35 @@ import java.util.function.Predicate;
 // Faster item handling in container screens. Every move is made of normal slot clicks, so a
 // server sees nothing a fast player couldn't do by hand.
 //
-//     Right-drag with a stack	= drops one item into each slot the cursor enters; leaving and
-//     							  re-entering a slot adds one more
-//     Left-drag with a stack		= picks up matching items from the slots dragged over (vanilla's
-//     							  spread-over-empty-slots drag still works if it starts on empty slots)
-//     Shift + left-drag			= shift-clicks every slot dragged over
-//     Mouse wheel				= moves one item at a time between the two halves of the screen
-//     							  (container and inventory, or hotbar and inventory)
+//     Left-drag with a stack		= vanilla's own spread, which already tops up matching stacks
+//     Right-drag with a stack		= drops one item into each slot the cursor enters; leaving and
+//     								  re-entering a slot adds one more
+//     Shift + left-drag			= shift-clicks every slot dragged over, whatever the cursor holds
+//     Shift + right-drag			= gathers matching items onto the cursor, up to a full stack
+//     Shift + double-click			= with a stack on the cursor, moves every item like the clicked
+//     								  one to the other inventory (vanilla covers an empty cursor)
+//     Mouse wheel					= moves one item at a time: up into the open container, down into
+//     								  your inventory (or up out of the hotbar, and down into it)
+//
+// Creative's item grid keeps vanilla clicks; everything else works on your own slots there.
 public final class MouseTweaks {
 	private static final int LEFT_CLICK = 0;// the button number a slot click sends
 	private static final int RIGHT_CLICK = 1;
-	private static final int HOTBAR_SIZE = 9;
-	private static final int MAIN_INVENTORY_END = 36;// exclusive
 
 	private static DragMode dragMode = DragMode.NONE;
 	private static Slot lastDragSlot;
-	private static boolean hasCollected;// a left-drag picked something up, so vanilla must not drop the stack on release
+	private static boolean isPressTaken;// the press was ours, so vanilla must not act on the release
+
+	// The last stack shift-clicked with something on the cursor, and where it was
+	private static Slot lastShiftClickSlot;
+	private static ItemStack lastShiftClickStack = ItemStack.EMPTY;
 
 
 	private enum DragMode {
 		NONE,
 		RIGHT_PLACE,
-		LEFT_COLLECT,
-		SHIFT_MOVE
+		SHIFT_MOVE,
+		SHIFT_GATHER
 	}
 
 
@@ -53,128 +58,96 @@ public final class MouseTweaks {
 
 
 	// Each handler returns true when it took the event, so vanilla's handling is skipped
-	public static boolean onMouseClicked(AbstractContainerScreen<?> screen, double mouseX, double mouseY, int mouseButton, boolean isShiftDown) {
+	public static boolean onMouseClicked(AbstractContainerScreen<?> screen, double mouseX, double mouseY, int mouseButton, boolean isShiftDown, boolean isDoubleClick) {
 
 		dragMode = DragMode.NONE;
 		lastDragSlot = null;
-		hasCollected = false;
-		if (!isAvailable(screen)) {
-			return false;
-		}
+		isPressTaken = false;
 
 		ContainerScreenAccess access = (ContainerScreenAccess) screen;
 		Slot slot = access.vanillaExtras$getSlotAt(mouseX, mouseY);
-		ItemStack carried = access.vanillaExtras$getMenu().getCarried();
-
-		if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT && !carried.isEmpty() && slot != null && MouseTweaksSettings.RIGHT_DRAG.get()) {
-			if (!canPlaceOne(access.vanillaExtras$getMenu(), slot, carried)) {
-				return false;
-			}
-			access.vanillaExtras$clickSlot(slot, RIGHT_CLICK, ContainerInput.PICKUP);
-			dragMode = DragMode.RIGHT_PLACE;
-			lastDragSlot = slot;
-			return true;
+		if (!isAvailable() || !ContainerSlots.isRealSlot(screen, slot)) {
+			return false;
 		}
 
-		// Vanilla handles the first shift-click; the drag continues it over other slots
-		if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && isShiftDown && carried.isEmpty() && MouseTweaksSettings.SHIFT_DRAG.get()) {
+		boolean isHoldingItems = !access.vanillaExtras$getMenu().getCarried().isEmpty();
+		if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && isShiftDown && MouseTweaksSettings.SHIFT_DRAG.get()) {
 			dragMode = DragMode.SHIFT_MOVE;
-			lastDragSlot = slot;
-		} else if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && !carried.isEmpty() && MouseTweaksSettings.LEFT_DRAG.get()) {
-			dragMode = DragMode.LEFT_COLLECT;
-			lastDragSlot = slot;
+			// Vanilla handles the first shift-click itself when the cursor is empty
+			isPressTaken = isHoldingItems;
+			if (isHoldingItems && isDoubleClick && slot == lastShiftClickSlot && !lastShiftClickStack.isEmpty()) {
+				moveAllMatching(screen, slot, lastShiftClickStack);
+			}
+		} else if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT && isHoldingItems && isShiftDown && MouseTweaksSettings.SHIFT_GATHER.get()) {
+			dragMode = DragMode.SHIFT_GATHER;
+			isPressTaken = true;
+		} else if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT && isHoldingItems && MouseTweaksSettings.RIGHT_DRAG.get()
+			&& canPlaceOne(slot, access.vanillaExtras$getMenu().getCarried())) {
+			dragMode = DragMode.RIGHT_PLACE;
+			isPressTaken = true;
 		}
 
-		return false;
+		if (!isPressTaken) {
+			lastDragSlot = slot;
+			return false;
+		}
+		dragOver(screen, slot);
+		return true;
 	}
 
 
 	public static boolean onMouseDragged(AbstractContainerScreen<?> screen, double mouseX, double mouseY) {
 
-		if (dragMode == DragMode.NONE || !isAvailable(screen)) {
+		if (dragMode == DragMode.NONE || !isAvailable()) {
 			return false;
 		}
 
-		ContainerScreenAccess access = (ContainerScreenAccess) screen;
-		AbstractContainerMenu menu = access.vanillaExtras$getMenu();
-		Slot slot = access.vanillaExtras$getSlotAt(mouseX, mouseY);
-
-		if (slot == lastDragSlot) {
-			return dragMode == DragMode.RIGHT_PLACE;
-		}
-		lastDragSlot = slot;
-		if (slot == null) {
-			return dragMode == DragMode.RIGHT_PLACE;
-		}
-
-		switch (dragMode) {
-			case RIGHT_PLACE -> {
-				ItemStack carried = menu.getCarried();
-				if (!carried.isEmpty() && canPlaceOne(menu, slot, carried)) {
-					access.vanillaExtras$clickSlot(slot, RIGHT_CLICK, ContainerInput.PICKUP);
-				}
-				return true;
-			}
-			case SHIFT_MOVE -> {
-				if (slot.hasItem() && slot.mayPickup(Minecraft.getInstance().player) && menu.getCarried().isEmpty()) {
-					access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.QUICK_MOVE);
-				}
-				return true;
-			}
-			case LEFT_COLLECT -> {
-				return collectInto(access, menu, slot);
-			}
-			case NONE -> {
-				return false;
-			}
-		}
-
-		return false;
+		dragOver(screen, ((ContainerScreenAccess) screen).vanillaExtras$getSlotAt(mouseX, mouseY));
+		return true;
 	}
 
 
-	public static boolean onMouseReleased(AbstractContainerScreen<?> screen) {
+	public static boolean onMouseReleased() {
 
-		DragMode endedMode = dragMode;
-		boolean hadCollected = hasCollected;
+		boolean wasPressTaken = isPressTaken;
 		dragMode = DragMode.NONE;
 		lastDragSlot = null;
-		hasCollected = false;
+		isPressTaken = false;
 
-		// The press (or the drag) was ours, so vanilla must not act on the release either
-		boolean isTweakDrag = endedMode == DragMode.RIGHT_PLACE || (endedMode == DragMode.LEFT_COLLECT && hadCollected);
-		return isTweakDrag && isAvailable(screen);
+		return wasPressTaken;
 	}
 
 
 	// scrollY > 0 is the wheel turned away from the player
 	public static boolean onMouseScrolled(AbstractContainerScreen<?> screen, double mouseX, double mouseY, double scrollY) {
 
-		if (scrollY == 0 || !isAvailable(screen) || !MouseTweaksSettings.WHEEL_SCROLL.get()) {
+		if (scrollY == 0 || !isAvailable() || !MouseTweaksSettings.WHEEL_SCROLL.get()) {
+			return false;
+		}
+		// The other Creative tabs scroll their item list
+		if (screen instanceof CreativeModeInventoryScreen creativeScreen && !creativeScreen.isInventoryOpen()) {
 			return false;
 		}
 
 		ContainerScreenAccess access = (ContainerScreenAccess) screen;
-		AbstractContainerMenu menu = access.vanillaExtras$getMenu();
-		Slot hoveredSlot = access.vanillaExtras$getSlotAt(mouseX, mouseY);
-
-		if (hoveredSlot == null || !hoveredSlot.hasItem() || !menu.getCarried().isEmpty() || hoveredSlot instanceof ResultSlot) {
+		Slot slot = access.vanillaExtras$getSlotAt(mouseX, mouseY);
+		if (!ContainerSlots.isRealSlot(screen, slot) || !slot.hasItem() || slot instanceof ResultSlot || !access.vanillaExtras$getMenu().getCarried().isEmpty()) {
 			return false;
 		}
 		// Bundles use the wheel to pick which item comes out
-		if (hoveredSlot.getItem().has(DataComponents.BUNDLE_CONTENTS)) {
+		if (slot.getItem().has(DataComponents.BUNDLE_CONTENTS)) {
 			return false;
 		}
 
-		boolean isPushing = scrollY < 0;
-		if (MouseTweaksSettings.INVERT_SCROLL.get()) {
-			isPushing = !isPushing;
-		}
-
-		if (isPushing) {
-			pushOneItem(access, menu, hoveredSlot);
+		boolean isMovingUp = scrollY > 0 != MouseTweaksSettings.INVERT_SCROLL.get();
+		boolean isSourceHovered = isLowerHalf(screen, slot) == isMovingUp;
+		List<Slot> otherHalf = getOtherHalf(screen, slot);
+		if (isSourceHovered) {
+			moveOneItem(access, slot, findSlotForOne(otherHalf, slot.getItem()));
 		} else {
-			pullOneItem(access, menu, hoveredSlot);
+			boolean hasRoom = slot.getItem().getCount() < slot.getMaxStackSize(slot.getItem());
+			Slot target = hasRoom ? slot : findSlotForOne(getOwnHalf(screen, slot), slot.getItem());
+			moveOneItem(access, findSource(otherHalf, slot.getItem()), target);
 		}
 
 		return true;
@@ -182,111 +155,116 @@ public final class MouseTweaks {
 
 
 
-	private static boolean isAvailable(AbstractContainerScreen<?> screen) {
+	private static boolean isAvailable() {
 
-		// The creative screen's item tabs aren't real slots, so clicks there would misfire
-		return FeatureGate.isActive(ModFeatures.MOUSE_TWEAKS) && !(screen instanceof CreativeModeInventoryScreen);
+		return FeatureGate.isActive(ModFeatures.MOUSE_TWEAKS);
 	}
 
 
-	// Left-drag with a stack: picks up matching items, unless vanilla's spreading drag already began
-	private static boolean collectInto(ContainerScreenAccess access, AbstractContainerMenu menu, Slot slot) {
+	// Acts once on each slot the cursor enters
+	private static void dragOver(AbstractContainerScreen<?> screen, Slot slot) {
 
-		ItemStack carried = menu.getCarried();
-		if (carried.isEmpty() || !slot.hasItem() || !ItemStack.isSameItemSameComponents(carried, slot.getItem())) {
-			return false;
+		if (slot == lastDragSlot) {
+			return;
 		}
-		if (access.vanillaExtras$isQuickCraftSpreading()) {
-			return false;
-		}
-		if (carried.getCount() >= carried.getMaxStackSize() || !slot.mayPickup(Minecraft.getInstance().player) || slot instanceof ResultSlot) {
-			return true;
+		lastDragSlot = slot;
+		if (!ContainerSlots.isRealSlot(screen, slot)) {
+			return;
 		}
 
-		access.vanillaExtras$cancelQuickCraft();
-		hasCollected = true;
-
-		// Dropping the carried stack onto the slot merges them; picking the slot back up takes it all
-		access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.PICKUP);
-		access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.PICKUP);
-		return true;
+		ContainerScreenAccess access = (ContainerScreenAccess) screen;
+		ItemStack carried = access.vanillaExtras$getMenu().getCarried();
+		switch (dragMode) {
+			case RIGHT_PLACE -> {
+				if (!carried.isEmpty() && canPlaceOne(slot, carried)) {
+					access.vanillaExtras$clickSlot(slot, RIGHT_CLICK, ContainerInput.PICKUP);
+				}
+			}
+			case SHIFT_MOVE -> {
+				if (canTake(slot)) {
+					lastShiftClickSlot = slot;
+					lastShiftClickStack = slot.getItem().copy();
+					access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.QUICK_MOVE);
+				}
+			}
+			case SHIFT_GATHER -> gatherFrom(access, slot);
+			case NONE -> {
+			}
+		}
 	}
 
 
-	private static boolean canPlaceOne(AbstractContainerMenu menu, Slot slot, ItemStack carried) {
+	private static boolean canTake(Slot slot) {
+
+		return slot.hasItem() && slot.mayPickup(Minecraft.getInstance().player);
+	}
+
+
+	private static boolean canPlaceOne(Slot slot, ItemStack carried) {
 
 		if (!slot.mayPlace(carried) || slot instanceof ResultSlot) {
 			return false;
 		}
 
-		ItemStack slotStack = slot.getItem();
-		if (slotStack.isEmpty()) {
-			return true;
-		}
-
-		return ItemStack.isSameItemSameComponents(slotStack, carried) && slotStack.getCount() < slot.getMaxStackSize(slotStack);
+		return !slot.hasItem() || (ContainerSlots.isSameItem(slot, carried) && slot.getItem().getCount() < slot.getMaxStackSize(slot.getItem()));
 	}
 
 
-	// Moves one item from the hovered slot to the other half of the screen
-	private static void pushOneItem(ContainerScreenAccess access, AbstractContainerMenu menu, Slot sourceSlot) {
+	// Shift-clicks every stack like `stack` in the same inventory as `clickedSlot`. The hotbar
+	// counts as part of the player's inventory, so with no container open there's nowhere to go.
+	private static void moveAllMatching(AbstractContainerScreen<?> screen, Slot clickedSlot, ItemStack stack) {
 
-		ItemStack movingStack = sourceSlot.getItem();
-		if (!sourceSlot.mayPickup(Minecraft.getInstance().player)) {
+		if (ContainerSlots.isPlayerScreen(screen)) {
 			return;
 		}
 
-		Slot targetSlot = findSlotForOne(menu, getOtherHalf(menu, sourceSlot), movingStack);
-		if (targetSlot == null) {
-			return;
-		}
-
-		access.vanillaExtras$clickSlot(sourceSlot, LEFT_CLICK, ContainerInput.PICKUP);
-		access.vanillaExtras$clickSlot(targetSlot, RIGHT_CLICK, ContainerInput.PICKUP);
-		access.vanillaExtras$clickSlot(sourceSlot, LEFT_CLICK, ContainerInput.PICKUP);
-	}
-
-
-	// Moves one matching item from the other half of the screen into the hovered slot
-	private static void pullOneItem(ContainerScreenAccess access, AbstractContainerMenu menu, Slot targetSlot) {
-
-		ItemStack targetStack = targetSlot.getItem();
-		if (targetStack.getCount() >= targetSlot.getMaxStackSize(targetStack)) {
-			return;
-		}
-
-		Slot sourceSlot = null;
-		for (Slot candidate : getOtherHalf(menu, targetSlot)) {
-			if (candidate.hasItem() && ItemStack.isSameItemSameComponents(candidate.getItem(), targetStack)
-				&& candidate.mayPickup(Minecraft.getInstance().player) && !(candidate instanceof ResultSlot)) {
-				sourceSlot = candidate;
-				break;
+		ContainerScreenAccess access = (ContainerScreenAccess) screen;
+		for (Slot slot : List.copyOf(access.vanillaExtras$getMenu().slots)) {
+			boolean isSameSide = ContainerSlots.isPlayerSlot(slot) == ContainerSlots.isPlayerSlot(clickedSlot);
+			if (isSameSide && ContainerSlots.isSameItem(slot, stack) && canTake(slot) && !(slot instanceof ResultSlot)) {
+				access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.QUICK_MOVE);
 			}
 		}
-		if (sourceSlot == null) {
-			return;
-		}
-
-		access.vanillaExtras$clickSlot(sourceSlot, LEFT_CLICK, ContainerInput.PICKUP);
-		access.vanillaExtras$clickSlot(targetSlot, RIGHT_CLICK, ContainerInput.PICKUP);
-		access.vanillaExtras$clickSlot(sourceSlot, LEFT_CLICK, ContainerInput.PICKUP);
 	}
 
 
-	// A slot that already holds the same item and has room, else an empty slot that accepts it
-	private static Slot findSlotForOne(AbstractContainerMenu menu, List<Slot> candidates, ItemStack stack) {
+	// Pulls a matching stack onto the cursor, leaving behind whatever doesn't fit
+	private static void gatherFrom(ContainerScreenAccess access, Slot slot) {
 
-		Predicate<Slot> isStackable = slot -> slot.hasItem() && ItemStack.isSameItemSameComponents(slot.getItem(), stack)
-			&& slot.getItem().getCount() < slot.getMaxStackSize(slot.getItem());
-		Predicate<Slot> isOpenEmpty = slot -> !slot.hasItem() && slot.mayPlace(stack);
-
-		for (Slot slot : candidates) {
-			if (isStackable.test(slot)) {
-				return slot;
-			}
+		AbstractContainerMenu menu = access.vanillaExtras$getMenu();
+		ItemStack carried = menu.getCarried();
+		boolean isMatch = !carried.isEmpty() && ContainerSlots.isSameItem(slot, carried) && canTake(slot) && slot.mayPlace(carried);
+		if (!isMatch || slot instanceof ResultSlot || carried.getCount() >= carried.getMaxStackSize()) {
+			return;
 		}
-		for (Slot slot : candidates) {
-			if (isOpenEmpty.test(slot)) {
+
+		boolean isOverflowing = carried.getCount() + slot.getItem().getCount() > carried.getMaxStackSize();
+		Slot spareSlot = isOverflowing ? findSpareHotbarSlot(menu, carried) : null;
+		if (isOverflowing && spareSlot == null) {
+			return;
+		}
+
+		// Dropping the cursor's stack onto the slot merges them; picking it back up takes it all
+		access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.PICKUP);
+		if (isOverflowing) {
+			// The slot is now full and the rest is on the cursor: park it, take the full stack, and
+			// swap the parked rest back into the slot
+			access.vanillaExtras$clickSlot(spareSlot, LEFT_CLICK, ContainerInput.PICKUP);
+			access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.PICKUP);
+			access.vanillaExtras$clickSlot(slot, ContainerSlots.getInventoryIndex(spareSlot), ContainerInput.SWAP);
+		} else {
+			access.vanillaExtras$clickSlot(slot, LEFT_CLICK, ContainerInput.PICKUP);
+		}
+	}
+
+
+	// An empty hotbar or off-hand slot, the only ones a swap key press can reach
+	private static Slot findSpareHotbarSlot(AbstractContainerMenu menu, ItemStack stack) {
+
+		for (Slot slot : menu.slots) {
+			boolean isSwappable = ContainerSlots.isHotbarSlot(slot)
+				|| (ContainerSlots.isPlayerSlot(slot) && ContainerSlots.getInventoryIndex(slot) == Inventory.SLOT_OFFHAND);
+			if (isSwappable && !slot.hasItem() && slot.mayPlace(stack)) {
 				return slot;
 			}
 		}
@@ -295,54 +273,75 @@ public final class MouseTweaks {
 	}
 
 
-	// The slots on the other side of the screen from slot, in the player's chosen search order.
-	// In the player's own inventory screen the halves are the hotbar and the main inventory;
-	// elsewhere they are the player's inventory and the open container.
-	private static List<Slot> getOtherHalf(AbstractContainerMenu menu, Slot slot) {
+	private static void moveOneItem(ContainerScreenAccess access, Slot source, Slot target) {
 
-		List<Slot> otherHalf = new ArrayList<>();
-		boolean isPlayerScreen = menu instanceof InventoryMenu;
+		if (source == null || target == null || !canTake(source)) {
+			return;
+		}
 
-		for (Slot candidate : menu.slots) {
-			if (candidate == slot || candidate instanceof ResultSlot || !candidate.isActive()) {
-				continue;
-			}
+		access.vanillaExtras$clickSlot(source, LEFT_CLICK, ContainerInput.PICKUP);
+		access.vanillaExtras$clickSlot(target, RIGHT_CLICK, ContainerInput.PICKUP);
+		access.vanillaExtras$clickSlot(source, LEFT_CLICK, ContainerInput.PICKUP);
+	}
 
-			if (isPlayerScreen) {
-				if (!isStorageSlot(candidate) || !isStorageSlot(slot)) {
-					continue;
-				}
-				if (isHotbarSlot(candidate) != isHotbarSlot(slot)) {
-					otherHalf.add(candidate);
-				}
-			} else if (isPlayerInventorySlot(candidate) != isPlayerInventorySlot(slot)) {
-				otherHalf.add(candidate);
+
+	private static Slot findSource(List<Slot> candidates, ItemStack stack) {
+
+		return findFirst(candidates, slot -> ContainerSlots.isSameItem(slot, stack) && canTake(slot));
+	}
+
+
+	// A slot that already holds the same item and has room, else an empty slot that accepts it
+	private static Slot findSlotForOne(List<Slot> candidates, ItemStack stack) {
+
+		Slot partialSlot = findFirst(candidates, slot -> slot.hasItem() && canPlaceOne(slot, stack));
+		return partialSlot != null ? partialSlot : findFirst(candidates, slot -> !slot.hasItem() && canPlaceOne(slot, stack));
+	}
+
+
+	private static Slot findFirst(List<Slot> candidates, Predicate<Slot> condition) {
+
+		return candidates.stream().filter(condition).findFirst().orElse(null);
+	}
+
+
+	// The half that scrolling down fills: the hotbar in the player's own screen, or the whole
+	// player inventory when a container is open
+	private static boolean isLowerHalf(AbstractContainerScreen<?> screen, Slot slot) {
+
+		return ContainerSlots.isPlayerScreen(screen) ? ContainerSlots.isHotbarSlot(slot) : ContainerSlots.isPlayerSlot(slot);
+	}
+
+
+	private static List<Slot> getOtherHalf(AbstractContainerScreen<?> screen, Slot slot) {
+
+		return getHalf(screen, slot, !isLowerHalf(screen, slot));
+	}
+
+
+	private static List<Slot> getOwnHalf(AbstractContainerScreen<?> screen, Slot slot) {
+
+		return getHalf(screen, slot, isLowerHalf(screen, slot));
+	}
+
+
+	// One half of the screen without `hoveredSlot`, in the player's chosen search order. In the
+	// player's own screen, armor, off-hand, and crafting slots belong to neither half.
+	private static List<Slot> getHalf(AbstractContainerScreen<?> screen, Slot hoveredSlot, boolean isLower) {
+
+		boolean isPlayerScreen = ContainerSlots.isPlayerScreen(screen);
+		List<Slot> half = new ArrayList<>();
+		if (isPlayerScreen && !ContainerSlots.isStorageSlot(hoveredSlot)) {
+			return half;
+		}
+
+		for (Slot candidate : screen.getMenu().slots) {
+			boolean isUsable = candidate != hoveredSlot && !(candidate instanceof ResultSlot) && candidate.isActive();
+			if (isUsable && (!isPlayerScreen || ContainerSlots.isStorageSlot(candidate)) && isLowerHalf(screen, candidate) == isLower) {
+				half.add(candidate);
 			}
 		}
 
-		if (MouseTweaksSettings.SEARCH_ORDER.get() == MouseTweaksSettings.ORDER_LAST_TO_FIRST) {
-			return otherHalf.reversed();
-		}
-
-		return otherHalf;
-	}
-
-
-	private static boolean isPlayerInventorySlot(Slot slot) {
-
-		return slot.container instanceof Inventory;
-	}
-
-
-	// Hotbar or main inventory (not armor, off hand, or crafting)
-	private static boolean isStorageSlot(Slot slot) {
-
-		return isPlayerInventorySlot(slot) && slot.getContainerSlot() < MAIN_INVENTORY_END;
-	}
-
-
-	private static boolean isHotbarSlot(Slot slot) {
-
-		return slot.getContainerSlot() < HOTBAR_SIZE;
+		return MouseTweaksSettings.SEARCH_ORDER.get() == MouseTweaksSettings.ORDER_LAST_TO_FIRST ? half.reversed() : half;
 	}
 }

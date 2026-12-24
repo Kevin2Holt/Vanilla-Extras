@@ -31,9 +31,9 @@ import java.util.Locale;
 // Food Stats Preview:
 //
 //     Tooltips		= food items list the hunger and saturation they restore
-//     Saturation	= a gold outline around the hunger icons your saturation covers
+//     Saturation	= a gold outline tracing the hunger icons your saturation covers
 //     Exhaustion	= a faint bar behind the hunger icons that fills toward the next point lost
-//     Preview		= holding food makes the hunger icons it would restore blink
+//     Preview		= holding food flashes the hunger icons and saturation outline it would add
 //
 // Exact saturation and exhaustion come from the server mod. Vanilla only updates the client's
 // saturation now and then, so on other servers saturation shows only if "approximate" is on,
@@ -59,9 +59,13 @@ public final class FoodStatsPreview {
 
 	private static final int SATURATION_COLOR = 0xFFFFC21A;
 	private static final int EXHAUSTION_COLOR = 0x50FFFFFF;
-	private static final float BLINK_SPEED = 0.006F;
-	private static final float BLINK_MIN_ALPHA = 0.25F;
-	private static final float BLINK_ALPHA_RANGE = 0.6F;
+	private static final int BLINK_PERIOD_MS = 1000;
+	private static final float BLINK_MIN_ALPHA = 0.1F;
+	private static final float BLINK_ALPHA_RANGE = 0.9F;
+	private static final int HALF_ICON_FIRST_COLUMN = 4;// hunger icons empty from the left
+
+	// The empty icon is the full silhouette behind every hunger icon
+	private static final SpriteOutline FOOD_OUTLINE = new SpriteOutline(Identifier.withDefaultNamespace("hud/food_empty"));
 
 	private static volatile float serverSaturation;
 	private static volatile float serverExhaustion;
@@ -146,50 +150,60 @@ public final class FoodStatsPreview {
 		int xRight = graphics.guiWidth() / 2 + HOTBAR_HALF_WIDTH;
 		int y = graphics.guiHeight() - HudStatusBarHeightRegistry.getHeight(VanillaHudElements.FOOD_BAR);
 
-		float saturation = hasServerStats ? serverSaturation : (APPROXIMATE_SATURATION.get() ? player.getFoodData().getSaturationLevel() : 0.0F);
-		for (int icon = 0; icon < ICONS; icon++) {
-			float iconSaturation = saturation - icon * POINTS_PER_ICON;
-			if (iconSaturation <= 0) {
-				break;
+		boolean isSaturationKnown = hasServerStats || APPROXIMATE_SATURATION.get();
+		float saturation = hasServerStats ? serverSaturation : player.getFoodData().getSaturationLevel();
+
+		// The flashing preview goes first, so the current saturation's solid outline stays on top
+		FoodProperties heldFood = getEdibleHeldFood(player);
+		if (heldFood != null) {
+			int currentFood = player.getFoodData().getFoodLevel();
+			int newFood = Math.min(MAX_FOOD, currentFood + heldFood.nutrition());
+			drawAddedFood(graphics, player, currentFood, newFood, xRight, y);
+			if (isSaturationKnown) {
+				float newSaturation = Math.min(newFood, saturation + heldFood.saturation());
+				drawSaturationOutline(graphics, newSaturation, xRight, y, ARGB.color(getBlinkAlpha(), SATURATION_COLOR));
 			}
-			drawSaturationOutline(graphics, xRight - icon * ICON_SPACING - ICON_SIZE, y, iconSaturation >= POINTS_PER_ICON);
 		}
-
-		drawHeldFoodPreview(graphics, player, xRight, y);
-	}
-
-
-	// Gold frame around a hunger icon; a half frame (right side) for a half point
-	private static void drawSaturationOutline(GuiGraphicsExtractor graphics, int x, int y, boolean isFull) {
-
-		int left = isFull ? x : x + ICON_SIZE / 2;
-		int right = x + ICON_SIZE;
-		int bottom = y + ICON_SIZE;
-
-		graphics.fill(left, y, right, y + 1, SATURATION_COLOR);
-		graphics.fill(left, bottom - 1, right, bottom, SATURATION_COLOR);
-		graphics.fill(right - 1, y, right, bottom, SATURATION_COLOR);
-		if (isFull) {
-			graphics.fill(left, y, left + 1, bottom, SATURATION_COLOR);
+		if (isSaturationKnown) {
+			drawSaturationOutline(graphics, saturation, xRight, y, SATURATION_COLOR);
 		}
 	}
 
 
-	private static void drawHeldFoodPreview(GuiGraphicsExtractor graphics, Player player, int xRight, int y) {
+	// Traces the icons that `saturation` covers, with half an outline for the last point or less
+	private static void drawSaturationOutline(GuiGraphicsExtractor graphics, float saturation, int xRight, int y, int color) {
+
+		for (int icon = 0; icon < ICONS && saturation > icon * POINTS_PER_ICON; icon++) {
+			boolean isFull = saturation - icon * POINTS_PER_ICON > 1;
+			FOOD_OUTLINE.draw(graphics, xRight - icon * ICON_SPACING - ICON_SIZE, y, isFull ? 0 : HALF_ICON_FIRST_COLUMN, color);
+		}
+	}
+
+
+	// What the player would eat right now, main hand first, or null
+	private static FoodProperties getEdibleHeldFood(Player player) {
 
 		FoodProperties food = player.getMainHandItem().get(DataComponents.FOOD);
 		if (food == null) {
 			food = player.getOffhandItem().get(DataComponents.FOOD);
 		}
-		if (food == null || (!food.canAlwaysEat() && !player.getFoodData().needsFood())) {
-			return;
-		}
 
-		int currentFood = player.getFoodData().getFoodLevel();
-		int newFood = Math.min(MAX_FOOD, currentFood + food.nutrition());
+		return food != null && (food.canAlwaysEat() || player.getFoodData().needsFood()) ? food : null;
+	}
+
+
+	// The time is wrapped before it becomes a float, which can't hold a full timestamp precisely
+	private static float getBlinkAlpha() {
+
+		float phase = (float) (System.currentTimeMillis() % BLINK_PERIOD_MS) / BLINK_PERIOD_MS;
+		return BLINK_MIN_ALPHA + BLINK_ALPHA_RANGE * (0.5F + 0.5F * Mth.sin(phase * Mth.TWO_PI));
+	}
+
+
+	private static void drawAddedFood(GuiGraphicsExtractor graphics, Player player, int currentFood, int newFood, int xRight, int y) {
+
 		boolean isHungry = player.hasEffect(MobEffects.HUNGER);
-		float alpha = BLINK_MIN_ALPHA + BLINK_ALPHA_RANGE * (0.5F + 0.5F * Mth.sin(System.currentTimeMillis() * BLINK_SPEED));
-		int color = ARGB.white(alpha);
+		int color = ARGB.white(getBlinkAlpha());
 
 		for (int icon = currentFood / POINTS_PER_ICON; icon < ICONS; icon++) {
 			int iconPoints = icon * POINTS_PER_ICON;

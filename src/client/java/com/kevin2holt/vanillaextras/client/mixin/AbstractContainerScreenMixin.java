@@ -3,6 +3,10 @@ package com.kevin2holt.vanillaextras.client.mixin;
 import com.kevin2holt.vanillaextras.client.mousetweaks.ContainerScreenAccess;
 import com.kevin2holt.vanillaextras.client.mousetweaks.ContainerScrollHandlers;
 import com.kevin2holt.vanillaextras.client.mousetweaks.MouseTweaks;
+import com.kevin2holt.vanillaextras.client.mousetweaks.RecipeBookControls;
+import com.kevin2holt.vanillaextras.client.shulker.ContainerItemDrag;
+import com.kevin2holt.vanillaextras.client.shulker.QuickContainerAccessClient;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.gui.components.inventory.SlotGroup;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,10 +22,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 
 // Routes container-screen mouse input through Mouse Tweaks (and the other container features)
@@ -34,10 +38,6 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Con
 
 	@Shadow
 	private boolean isQuickCrafting;
-
-	@Shadow
-	@Final
-	protected Set<SlotWidget> quickCraftSlots;
 
 	@Shadow
 	@Final
@@ -57,7 +57,9 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Con
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void handleTweakClick(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> callbackInfo) {
 
-		if (MouseTweaks.onMouseClicked((AbstractContainerScreen<?>) (Object) this, event.x(), event.y(), event.button(), event.hasShiftDown())) {
+		AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
+		if (ContainerItemDrag.onMouseClicked(screen, event.x(), event.y(), event.button())
+			|| MouseTweaks.onMouseClicked(screen, event.x(), event.y(), event.button(), event.hasShiftDown(), doubleClick)) {
 			callbackInfo.setReturnValue(true);
 		}
 	}
@@ -66,7 +68,8 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Con
 	@Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
 	private void handleTweakDrag(MouseButtonEvent event, double dragX, double dragY, CallbackInfoReturnable<Boolean> callbackInfo) {
 
-		if (MouseTweaks.onMouseDragged((AbstractContainerScreen<?>) (Object) this, event.x(), event.y())) {
+		AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
+		if (ContainerItemDrag.onMouseDragged(screen, event.x(), event.y()) || MouseTweaks.onMouseDragged(screen, event.x(), event.y())) {
 			callbackInfo.setReturnValue(true);
 		}
 	}
@@ -75,10 +78,20 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Con
 	@Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
 	private void handleTweakRelease(MouseButtonEvent event, CallbackInfoReturnable<Boolean> callbackInfo) {
 
-		if (MouseTweaks.onMouseReleased((AbstractContainerScreen<?>) (Object) this)) {
+		// Every handler has to hear about the release, whichever one took the press
+		boolean wasContainerDrag = ContainerItemDrag.onMouseReleased();
+		boolean wasRecipeClick = RecipeBookControls.onMouseReleased();
+		if (MouseTweaks.onMouseReleased() || wasContainerDrag || wasRecipeClick) {
 			this.isQuickCrafting = false;
 			callbackInfo.setReturnValue(true);
 		}
+	}
+
+
+	@ModifyVariable(method = "slotClicked", at = @At("HEAD"), argsOnly = true, ordinal = 1)
+	private int adjustContainerClick(int buttonNum, @Local(argsOnly = true) SlotWidget slotWidget, @Local(argsOnly = true) ContainerInput input) {
+
+		return QuickContainerAccessClient.adjustClick((AbstractContainerScreen<?>) (Object) this, slotWidget, buttonNum, input);
 	}
 
 
@@ -113,21 +126,6 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Con
 	public void vanillaExtras$clickSlot(Slot slot, int button, ContainerInput input) {
 
 		this.slotClicked(this.findSlotWidget(widget -> widget.slot() == slot), slot.index, button, input);
-	}
-
-
-	@Override
-	public void vanillaExtras$cancelQuickCraft() {
-
-		this.isQuickCrafting = false;
-		this.quickCraftSlots.clear();
-	}
-
-
-	@Override
-	public boolean vanillaExtras$isQuickCraftSpreading() {
-
-		return this.isQuickCrafting && !this.quickCraftSlots.isEmpty();
 	}
 
 

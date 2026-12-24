@@ -1,8 +1,10 @@
 package com.kevin2holt.vanillaextras.mixin;
 
 import com.kevin2holt.vanillaextras.beacon.SaturationBeacon;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +30,8 @@ import java.util.Set;
 
 @Mixin(BeaconBlockEntity.class)
 public abstract class BeaconBlockEntityMixin {
+	private static final int SECONDARY_AMPLIFIER_ORDINAL = 1;// 0 is the primary effect's own starting amplifier
+
 	@Shadow @Final @Mutable
 	private static Set<Holder<MobEffect>> VALID_EFFECTS;
 
@@ -47,7 +51,7 @@ public abstract class BeaconBlockEntityMixin {
 	private int levels;
 
 
-	// Picks Saturation or Regeneration for the healing slot from the base as it is right now
+	// Picks what the healing slot gives from the base as it is right now
 	@WrapOperation(
 		method = "tick",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/BeaconBlockEntity;applyEffects(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)V")
@@ -55,6 +59,14 @@ public abstract class BeaconBlockEntityMixin {
 	private static void resolveHealingSlot(Level level, BlockPos beaconPos, int levels, Holder<MobEffect> primaryPower, Holder<MobEffect> secondaryPower, Operation<Void> original) {
 
 		original.call(level, beaconPos, levels, primaryPower, SaturationBeacon.resolveSecondaryEffect(secondaryPower, level, beaconPos, levels));
+	}
+
+
+	// A full diamond base's Regeneration is level II
+	@ModifyExpressionValue(method = "applyEffects", at = @At(value = "CONSTANT", args = "intValue=0", ordinal = SECONDARY_AMPLIFIER_ORDINAL))
+	private static int raiseRegeneration(int amplifier, @Local(argsOnly = true) Level level, @Local(argsOnly = true) BlockPos beaconPos, @Local(argsOnly = true) int levels, @Local(argsOnly = true, ordinal = 1) Holder<MobEffect> secondaryPower) {
+
+		return MobEffects.REGENERATION.equals(secondaryPower) ? SaturationBeacon.findHealingTier(level, beaconPos, levels).amplifier() : amplifier;
 	}
 
 
