@@ -15,20 +15,21 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 // Quick Fixes: Alternate Keyboard Layouts. Minecraft stores key bindings as key positions named
-// after QWERTY, so on other layouts a default like "/" sits on whatever key is at QWERTY's "/".
-// This asks the system which key types each default's letter or symbol, and moves the default there.
+// after QWERTY, and almost every key is meant to stay in its position. The few named after what they
+// type (LETTER_KEYS) shouldn't: on other layouts a default like "/" sits on whatever key is at
+// QWERTY's "/". This asks the system which key types each of those letters or symbols, and moves
+// the default there.
 //
-// Keys the player picks are positions already, and stay exactly where they were pressed. A stored
-// value means:
+// Keys the player picks are positions already, and stay exactly where they were pressed. For a
+// letter key, a stored value means:
 //
 //     The default					= the key that types the default's letter
 //     The key that types it		= the default's QWERTY position (the two trade places, so
 //     								  both can still be picked)
 //     Anything else				= that position
-//
-// Forward, left, back, and right always stay positions.
 public final class KeyboardLayout {
 
 	// The character a key position types, with or without Shift. Tests put a pretend layout here.
@@ -42,7 +43,13 @@ public final class KeyboardLayout {
 	// the fix is turned on or off.
 	private static final BooleanSetting IS_CONVERTED = new BooleanSetting(ModFeatures.QUICK_FIXES.configKey(), "keyboardLayoutBindingsConverted", false);
 
-	private static final Set<String> MOVEMENT_KEYS = Set.of("key.forward", "key.left", "key.back", "key.right");
+	// 0.2.3 moved every key but the movement keys. This records that its bindings were put back.
+	private static final BooleanSetting IS_POSITIONS_RESTORED = new BooleanSetting(ModFeatures.QUICK_FIXES.configKey(), "keyboardLayoutPositionsRestored", false);
+	private static final Set<String> OLD_POSITION_KEYS = Set.of("key.forward", "key.left", "key.back", "key.right");
+
+	// The keys that follow their letter or symbol. Every other key, vanilla's or ours, is a position.
+	private static final Set<String> LETTER_KEYS = Set.of("key.command", ModKeys.ZOOM.getName());
+
 	private static final int REFRESH_INTERVAL_TICKS = 20;
 	private static final short NO_MODIFIERS = 0;
 	private static final short SHIFT_MODIFIER = 1;
@@ -106,11 +113,23 @@ public final class KeyboardLayout {
 
 
 
+	private static boolean isLetterKey(KeyMapping mapping) {
+
+		return LETTER_KEYS.contains(mapping.getName());
+	}
+
+
+	private static boolean isOldLetterKey(KeyMapping mapping) {
+
+		return !OLD_POSITION_KEYS.contains(mapping.getName());
+	}
+
+
 	// Swaps the default with the key that types its letter, both ways, and leaves other keys alone
 	private static InputConstants.Key tradePlaces(KeyMapping mapping, InputConstants.Key key) {
 
 		InputConstants.Key defaultKey = mapping.getDefaultKey();
-		if (layoutPositions.isEmpty() || key.getType() != InputConstants.Type.KEYBOARD || defaultKey.getType() != InputConstants.Type.KEYBOARD || MOVEMENT_KEYS.contains(mapping.getName())) {
+		if (layoutPositions.isEmpty() || key.getType() != InputConstants.Type.KEYBOARD || defaultKey.getType() != InputConstants.Type.KEYBOARD || !isLetterKey(mapping)) {
 			return key;
 		}
 
@@ -134,12 +153,27 @@ public final class KeyboardLayout {
 		}
 		lastCharacters = characters;
 
+		if (!IS_POSITIONS_RESTORED.get()) {
+			restorePositions(client);
+		}
 		if (isOn != IS_CONVERTED.get()) {
 			convertBindings(client, isOn);
 		}
-		layoutPositions = isOn ? findLayoutPositions(client) : Map.of();
+		layoutPositions = isOn ? findLayoutPositions(client, KeyboardLayout::isLetterKey) : Map.of();
 		KeyMapping.releaseAll();
 		KeyMapping.resetMapping();
+	}
+
+
+	// Bindings saved by 0.2.3, for keys that are positions again. Untouched defaults are right as they
+	// are. The layout's own spot for the default meant the default's QWERTY position, so it becomes
+	// the default. Every other key was a position already.
+	private static void restorePositions(Minecraft client) {
+
+		if (IS_CONVERTED.get()) {
+			resetKeysOnLayoutPosition(client, findLayoutPositions(client, KeyboardLayout::isOldLetterKey), mapping -> isOldLetterKey(mapping) && !isLetterKey(mapping));
+		}
+		IS_POSITIONS_RESTORED.set(true);
 	}
 
 
@@ -147,27 +181,34 @@ public final class KeyboardLayout {
 	// the fix on, it was a workaround for this very problem; turning it off, it meant the QWERTY spot
 	private static void convertBindings(Minecraft client, boolean isOn) {
 
-		Map<Integer, Integer> positions = findLayoutPositions(client);
+		resetKeysOnLayoutPosition(client, findLayoutPositions(client, KeyboardLayout::isLetterKey), KeyboardLayout::isLetterKey);
+		IS_CONVERTED.set(isOn);
+	}
+
+
+	// Sets the chosen mappings that are stored as the layout's spot for their default back to the default
+	private static void resetKeysOnLayoutPosition(Minecraft client, Map<Integer, Integer> positions, Predicate<KeyMapping> filter) {
+
 		boolean isAnyChanged = false;
 		for (KeyMapping mapping : client.options.keyMappings) {
 			InputConstants.Key defaultKey = mapping.getDefaultKey();
 			Integer layoutPosition = defaultKey.getType() == InputConstants.Type.KEYBOARD ? positions.get(defaultKey.getValue()) : null;
 			boolean isOnLayoutPosition = layoutPosition != null && mapping.saveString().equals(InputConstants.Type.KEYBOARD.getOrCreate(layoutPosition).getName());
-			if (isOnLayoutPosition && !mapping.isDefault() && !MOVEMENT_KEYS.contains(mapping.getName())) {
+			if (isOnLayoutPosition && !mapping.isDefault() && filter.test(mapping)) {
 				mapping.setKey(defaultKey);
 				isAnyChanged = true;
 			}
 		}
 
-		IS_CONVERTED.set(isOn);
 		if (isAnyChanged) {
 			client.options.save();
 		}
 	}
 
 
-	// Where this layout types each QWERTY character, for those that moved
-	private static Map<Integer, Integer> findLayoutPositions(Minecraft client) {
+	// Where this layout types each QWERTY character, for those that moved. `isMoving` tells which
+	// mappings follow their letter, and so which keys the others need.
+	private static Map<Integer, Integer> findLayoutPositions(Minecraft client, Predicate<KeyMapping> isMoving) {
 
 		Map<Integer, Integer> positionsByCharacter = new HashMap<>();
 		Map<Integer, Integer> positionsByShiftedCharacter = new HashMap<>();
@@ -186,7 +227,7 @@ public final class KeyboardLayout {
 
 		// Symbols that need Shift move only to keys nothing else uses. German's "/" is on 7, for
 		// one, and that has to stay hotbar slot 7.
-		Set<Integer> usedPositions = findDefaultPositions(client, positions);
+		Set<Integer> usedPositions = findDefaultPositions(client, positions, isMoving);
 		QWERTY_SYMBOLS.forEach((qwertyPosition, symbol) -> {
 			Integer position = positionsByShiftedCharacter.get((int) symbol);
 			if (!positionsByCharacter.containsKey((int) symbol) && position != null && !usedPositions.contains(position)) {
@@ -198,12 +239,14 @@ public final class KeyboardLayout {
 	}
 
 
-	private static Set<Integer> findDefaultPositions(Minecraft client, Map<Integer, Integer> positions) {
+	private static Set<Integer> findDefaultPositions(Minecraft client, Map<Integer, Integer> positions, Predicate<KeyMapping> isMoving) {
 
 		return Arrays.stream(client.options.keyMappings)
-			.map(KeyMapping::getDefaultKey)
-			.filter(key -> key.getType() == InputConstants.Type.KEYBOARD)
-			.map(key -> positions.getOrDefault(key.getValue(), key.getValue()))
+			.filter(mapping -> mapping.getDefaultKey().getType() == InputConstants.Type.KEYBOARD)
+			.map(mapping -> {
+				int defaultPosition = mapping.getDefaultKey().getValue();
+				return isMoving.test(mapping) ? positions.getOrDefault(defaultPosition, defaultPosition) : defaultPosition;
+			})
 			.collect(java.util.stream.Collectors.toSet());
 	}
 

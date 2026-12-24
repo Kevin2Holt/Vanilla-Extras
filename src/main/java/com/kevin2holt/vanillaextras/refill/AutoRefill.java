@@ -3,6 +3,8 @@ package com.kevin2holt.vanillaextras.refill;
 import com.kevin2holt.vanillaextras.feature.ModFeatures;
 import com.kevin2holt.vanillaextras.inventory.CarriedItemSearch;
 import com.kevin2holt.vanillaextras.inventory.ItemSource;
+import com.kevin2holt.vanillaextras.network.PlayerOptions;
+import com.kevin2holt.vanillaextras.shulker.QuickContainerAccess;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +26,7 @@ public final class AutoRefill {
 
 	public static void register() {
 
+		PlayerOptions.registerSetting(AutoRefillSettings.SHOW_REMAINING);
 		PayloadTypeRegistry.serverboundPlay().register(RefillRequestPayload.TYPE, RefillRequestPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(RefillRequestPayload.TYPE, (payload, context) -> {
@@ -75,6 +78,9 @@ public final class AutoRefill {
 			targetStack.grow(pulledItems.getCount());
 		}
 		inventory.setChanged();
+
+		// The remaining count adds up both, so the ender chest can't lag behind the hand
+		QuickContainerAccess.syncEnderChest(player);
 	}
 
 

@@ -3,6 +3,7 @@ package com.kevin2holt.vanillaextras.shulker;
 import com.kevin2holt.vanillaextras.feature.ModFeatures;
 import com.kevin2holt.vanillaextras.inventory.CarriedItemSearch;
 import com.kevin2holt.vanillaextras.network.PlayerOptions;
+import com.kevin2holt.vanillaextras.refill.AutoRefillSettings;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -73,6 +74,24 @@ public final class QuickContainerAccess {
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(QuickContainerAccess::syncEnderChests);
+	}
+
+
+	// Sends the player their ender chest's contents, if their client uses them and they changed
+	public static void syncEnderChest(ServerPlayer player) {
+
+		if (!isEnderChestWanted(player) || !ServerPlayNetworking.canSend(player, EnderChestContentsPayload.TYPE)) {
+			return;
+		}
+
+		List<ItemStack> current = copyContents(player.getEnderChestInventory());
+		List<ItemStack> lastSent = LAST_SENT_ENDER_CHEST.get(player.getUUID());
+		if (lastSent != null && ItemStack.listMatches(lastSent, current)) {
+			return;
+		}
+
+		LAST_SENT_ENDER_CHEST.put(player.getUUID(), current);
+		ServerPlayNetworking.send(player, new EnderChestContentsPayload(current));
 	}
 
 
@@ -226,27 +245,25 @@ public final class QuickContainerAccess {
 	}
 
 
-	// Keeps each opted-in player's view of their ender chest current
 	private static void syncEnderChests(MinecraftServer server) {
 
-		if (server.getTickCount() % SYNC_INTERVAL_TICKS != 0 || !ModFeatures.QUICK_CONTAINER_ACCESS.isEnabled()) {
+		if (server.getTickCount() % SYNC_INTERVAL_TICKS != 0) {
 			return;
 		}
 
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			if (!PlayerOptions.isFeatureOn(player, ModFeatures.QUICK_CONTAINER_ACCESS) || !ServerPlayNetworking.canSend(player, EnderChestContentsPayload.TYPE)) {
-				continue;
-			}
-
-			List<ItemStack> current = copyContents(player.getEnderChestInventory());
-			List<ItemStack> lastSent = LAST_SENT_ENDER_CHEST.get(player.getUUID());
-			if (lastSent != null && ItemStack.listMatches(lastSent, current)) {
-				continue;
-			}
-
-			LAST_SENT_ENDER_CHEST.put(player.getUUID(), current);
-			ServerPlayNetworking.send(player, new EnderChestContentsPayload(current));
+			syncEnderChest(player);
 		}
+	}
+
+
+	// This feature's previews need the contents, and so does Auto-Refill's remaining count
+	private static boolean isEnderChestWanted(ServerPlayer player) {
+
+		boolean isWantedForAccess = ModFeatures.QUICK_CONTAINER_ACCESS.isEnabled() && PlayerOptions.isFeatureOn(player, ModFeatures.QUICK_CONTAINER_ACCESS);
+		boolean isWantedForCount = ModFeatures.AUTO_REFILL.isEnabled() && PlayerOptions.isFeatureOn(player, ModFeatures.AUTO_REFILL)
+			&& PlayerOptions.getBoolean(player, AutoRefillSettings.SHOW_REMAINING);
+		return isWantedForAccess || isWantedForCount;
 	}
 
 

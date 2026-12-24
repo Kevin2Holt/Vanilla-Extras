@@ -3,6 +3,7 @@ package com.kevin2holt.vanillaextras.client;
 import com.kevin2holt.vanillaextras.client.beacon.BeaconScreenOptions;
 import com.kevin2holt.vanillaextras.client.refill.AutoRefillClient;
 import com.kevin2holt.vanillaextras.client.refill.AutoRefillSettingsPage;
+import com.kevin2holt.vanillaextras.client.refill.RemainingCount;
 import com.kevin2holt.vanillaextras.client.torch.PickaxeTorchSettingsPage;
 import com.kevin2holt.vanillaextras.client.mousetweaks.MouseTweaksSettingsPage;
 import com.kevin2holt.vanillaextras.client.mousetweaks.RecipeBookControls;
@@ -43,6 +44,7 @@ public class VanillaExtrasClient implements ClientModInitializer {
 		GuiFixesClient.register();
 		ToolSaverClient.register();
 		AutoRefillClient.register();
+		RemainingCount.register();
 		AutoRefillSettingsPage.register();
 		PickaxeTorchSettingsPage.register();
 		BeaconScreenOptions.register();

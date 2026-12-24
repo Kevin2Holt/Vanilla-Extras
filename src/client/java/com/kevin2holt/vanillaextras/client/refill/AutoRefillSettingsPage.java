@@ -25,6 +25,11 @@ public final class AutoRefillSettingsPage {
 		+ "if you carry one. Only one layer deep, except shulker boxes in the ender chest named "
 		+ "\"Refill...\" or \"Auto-Refill...\", which are searched too.");
 
+	private static final Component REMAINING_LABEL = Component.literal("Show how many are left");
+	private static final Component REMAINING_TOOLTIP = Component.literal(
+		"To the right of the hotbar, counts the held item everywhere Auto-Refill would take it from, "
+		+ "hand included: full stacks + items left over. Counting the ender chest needs the mod on the server.");
+
 
 	private AutoRefillSettingsPage() {
 	}
@@ -36,6 +41,7 @@ public final class AutoRefillSettingsPage {
 			page.addSlider(AutoRefillSettings.TRIGGER_COUNT, TRIGGER_LABEL, AutoRefillSettingsPage::describeTrigger, TRIGGER_TOOLTIP);
 			page.addSlider(AutoRefillSettings.REFILL_AMOUNT, AMOUNT_LABEL, AutoRefillSettingsPage::describeAmount, AMOUNT_TOOLTIP);
 			page.addToggle(AutoRefillSettings.FROM_CONTAINERS, CONTAINERS_LABEL, CONTAINERS_TOOLTIP);
+			page.addToggle(AutoRefillSettings.SHOW_REMAINING, REMAINING_LABEL, REMAINING_TOOLTIP);
 		});
 	}
 

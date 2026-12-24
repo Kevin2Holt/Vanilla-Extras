@@ -35,7 +35,7 @@ public final class MovementSettingsPages {
 				Component.literal("With vanilla's Toggle Sprint on, sprinting stays toggled on after you respawn."));
 			page.addHeader(Component.literal("Keyboard"));
 			page.addSubFeatureToggle(QuickFixes.KEYBOARD_LAYOUT_FIX,
-				Component.literal("On layouts other than QWERTY, default keys follow the letter or symbol your layout gives them, not the QWERTY position. Forward, left, back, and right stay where WASD is on QWERTY."));
+				Component.literal("On layouts other than QWERTY, the command key (/) and Zoom (Z) go on the keys that type those characters. Every other default key stays in its QWERTY position."));
 		});
 	}
 }

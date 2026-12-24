@@ -145,6 +145,13 @@ public final class QuickContainerAccessClient {
 	}
 
 
+	// Null until the server sends it, and always on servers without the mod
+	public static @Nullable List<ItemStack> getEnderChestContents() {
+
+		return enderChestContents;
+	}
+
+
 	// Null when the item isn't a container this feature knows, or its contents aren't available
 	public static @Nullable List<ItemStack> getContents(ItemStack stack) {
 

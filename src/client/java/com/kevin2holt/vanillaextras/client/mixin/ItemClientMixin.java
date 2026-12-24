@@ -1,6 +1,8 @@
 package com.kevin2holt.vanillaextras.client.mixin;
 
+import com.kevin2holt.vanillaextras.client.guifixes.FoodStatsPreview;
 import com.kevin2holt.vanillaextras.client.shulker.QuickContainerAccessClient;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +24,14 @@ public abstract class ItemClientMixin {
 		if (preview.isPresent()) {
 			callbackInfo.setReturnValue(preview);
 		}
+	}
+
+
+	// Food Stats Preview: the hunger and saturation icons in food tooltips
+	@ModifyReturnValue(method = "getTooltipImage", at = @At("RETURN"))
+	private Optional<TooltipComponent> showFoodStats(Optional<TooltipComponent> image, ItemStack stack) {
+
+		return image.isPresent() ? image : FoodStatsPreview.getTooltipImage(stack);
 	}
 
 

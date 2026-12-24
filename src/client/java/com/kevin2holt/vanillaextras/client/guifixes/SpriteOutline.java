@@ -34,10 +34,10 @@ public final class SpriteOutline {
 			this.runs = traceEdge(contents);
 		}
 
-		int firstPixel = firstColumn * contents.width() / PixelIcons.ICON_SIZE;
+		int firstPixel = firstColumn * contents.width() / PixelIcon.ICON_SIZE;
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(x, y);
-		graphics.pose().scale((float) PixelIcons.ICON_SIZE / contents.width(), (float) PixelIcons.ICON_SIZE / contents.height());
+		graphics.pose().scale((float) PixelIcon.ICON_SIZE / contents.width(), (float) PixelIcon.ICON_SIZE / contents.height());
 		for (PixelRun run : this.runs) {
 			int start = Math.max(run.start(), firstPixel);
 			if (start < run.end()) {
@@ -52,7 +52,7 @@ public final class SpriteOutline {
 	private static List<PixelRun> traceEdge(SpriteContents contents) {
 
 		// One icon pixel thick, whatever the pack's resolution
-		int thickness = Math.max(1, contents.width() / PixelIcons.ICON_SIZE);
+		int thickness = Math.max(1, contents.width() / PixelIcon.ICON_SIZE);
 
 		List<PixelRun> runs = new ArrayList<>();
 		for (int row = 0; row < contents.height(); row++) {

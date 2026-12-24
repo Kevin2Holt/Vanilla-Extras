@@ -1,6 +1,12 @@
 package com.kevin2holt.vanillaextras.clientsmoke;
 
+import com.kevin2holt.vanillaextras.client.guifixes.PixelIcon;
+import com.kevin2holt.vanillaextras.client.guifixes.StatBars;
+import com.kevin2holt.vanillaextras.client.guifixes.StatIcons;
 import com.kevin2holt.vanillaextras.client.keys.KeyboardLayout;
+import com.kevin2holt.vanillaextras.client.refill.RemainingCount;
+import com.kevin2holt.vanillaextras.config.BooleanSetting;
+import com.kevin2holt.vanillaextras.refill.AutoRefillSettings;
 import com.kevin2holt.vanillaextras.client.keys.ModKeys;
 import com.kevin2holt.vanillaextras.client.movement.MoveInMenus;
 import com.kevin2holt.vanillaextras.client.settings.SettingsMenu;
@@ -60,6 +66,7 @@ public class ClientFeatureTests implements FabricClientGameTest {
 		this.checks.put("statBars", ClientFeatureTests::checkStatBars);
 		this.checks.put("mountHud", ClientFeatureTests::checkMountHud);
 		this.checks.put("foodPreview", ClientFeatureTests::checkFoodPreview);
+		this.checks.put("remainingCount", ClientFeatureTests::checkRemainingCount);
 		this.checks.put("wheel", ClientContainerTests::checkWheel);
 		this.checks.put("drags", ClientContainerTests::checkDrags);
 		this.checks.put("doubleClick", ClientContainerTests::checkDoubleClick);
@@ -248,7 +255,159 @@ public class ClientFeatureTests implements FabricClientGameTest {
 		ClientSmokeTests.runCommands(server, "attribute @p minecraft:armor base set 0", "attribute @p minecraft:armor_toughness base set 27");
 		context.waitTicks(INPUT_WAIT_TICKS);
 		context.takeScreenshot("bars_toughness_only");
-		ClientSmokeTests.runCommands(server, "attribute @p minecraft:armor_toughness base set 0");
+
+		// Odd amounts, so each has a half icon, and no empty ones after it
+		ClientSmokeTests.runCommands(server, "attribute @p minecraft:armor base set 7", "attribute @p minecraft:armor_toughness base set 5");
+		context.waitTicks(INPUT_WAIT_TICKS);
+		context.takeScreenshot("bars_half_armor");
+
+		// 11 layers of hearts, so the top one is outlined, in each state, without the count
+		ClientSmokeTests.runCommands(server, "attribute @p minecraft:armor base set 27", "attribute @p minecraft:max_health base set 215", "effect give @a minecraft:absorption 100 9", "effect give @a minecraft:instant_health 1 20");
+		context.waitTicks(30);
+		context.takeScreenshot("bars_many_layers");
+		context.runOnClient(client -> StatBars.SHOW_LAYER_COUNT.set(false));
+		try {
+			for (String effect : new String[] {"poison", "wither"}) {
+				ClientSmokeTests.runCommands(server, "effect give @a minecraft:" + effect + " 100 0");
+				context.waitTicks(5);
+				context.takeScreenshot("bars_many_layers_" + effect);
+				ClientSmokeTests.runCommands(server, "effect clear @a minecraft:" + effect);
+			}
+		} finally {
+			context.runOnClient(client -> StatBars.SHOW_LAYER_COUNT.set(true));
+			ClientSmokeTests.runCommands(server, "attribute @p minecraft:armor base set 0", "attribute @p minecraft:armor_toughness base set 0", "attribute @p minecraft:max_health base set 20", "effect clear @a");
+		}
+
+		context.setScreen(StatIconGallery::new);
+		context.waitTicks(3);
+		context.takeScreenshot("stat_icon_gallery");
+		context.setScreen(() -> null);
+	}
+
+
+	// Every layer's icon, since vanilla's limits keep armor and toughness from getting this high
+	private static final class StatIconGallery extends net.minecraft.client.gui.screens.Screen {
+		private static final int LAYERS = 40;
+		private static final int SPACING = 10;
+		private static final int MARGIN = 8;
+
+
+		StatIconGallery() {
+
+			super(net.minecraft.network.chat.Component.literal("Stat icons"));
+		}
+
+
+		@Override
+		public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+
+			graphics.fill(0, 0, this.width, this.height, 0xFF4A4E48);
+			int row = 0;
+			for (boolean isHalf : new boolean[] {false, true}) {
+				for (StatIcons.HeartState state : StatIcons.HeartState.values()) {
+					drawRow(graphics, row++, layer -> StatIcons.getHeart(layer, state, false, isHalf));
+				}
+				drawRow(graphics, row++, layer -> StatIcons.getHeart(layer, StatIcons.HeartState.NORMAL, true, isHalf));
+				drawRow(graphics, row++, layer -> StatIcons.getAbsorptionHeart(layer, false, false, isHalf));
+				drawRow(graphics, row++, layer -> StatIcons.getAbsorptionHeart(layer, true, false, isHalf));
+				drawRow(graphics, row++, layer -> StatIcons.getArmor(layer, isHalf));
+				drawRow(graphics, row++, layer -> StatIcons.getToughness(layer, isHalf));
+			}
+		}
+
+
+		private static void drawRow(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int row, java.util.function.IntFunction<PixelIcon> icons) {
+
+			for (int layer = 0; layer < LAYERS; layer++) {
+				icons.apply(layer).draw(graphics, MARGIN + layer * SPACING, MARGIN + row * SPACING);
+			}
+		}
+	}
+
+
+	// The count beside the hotbar adds up everything Auto-Refill would use, and moves out of the way
+	private static void checkRemainingCount(ClientGameTestContext context, TestServerContext server) {
+
+		String planks = "{slot:%d,item:{id:\"minecraft:oak_planks\",count:%d}}";
+		String box = "minecraft:shulker_box[minecraft:container=[" + planks.formatted(0, 64) + "," + planks.formatted(5, 10) + "]%s]";
+		ClientSmokeTests.runCommands(server,
+			"item replace entity @p hotbar.0 with minecraft:oak_planks 30",
+			"item replace entity @p hotbar.1 with minecraft:ender_pearl 5",
+			"item replace entity @p hotbar.2 with minecraft:iron_pickaxe",
+			"item replace entity @p inventory.0 with minecraft:oak_planks 20",
+			"item replace entity @p inventory.1 with minecraft:ender_pearl 16",
+			"item replace entity @p inventory.2 with minecraft:spruce_planks 64",
+			"item replace entity @p inventory.3 with " + box.formatted(""),
+			"item replace entity @p enderchest.0 with minecraft:oak_planks 40",
+			"item replace entity @p enderchest.1 with " + box.formatted(",minecraft:custom_name=Refill"),
+			"item replace entity @p enderchest.2 with " + box.formatted(""));
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		context.waitTicks(20);
+		assertEquals("hand 30, inventory 20, shulker box 74", "1+60", getCountText(context));
+
+		// Carrying an ender chest adds 40 loose and 74 in the "Refill" box, but not the other box
+		ClientSmokeTests.runCommands(server, "item replace entity @p inventory.4 with minecraft:ender_chest");
+		context.waitTicks(20);
+		assertEquals("with the ender chest", "3+46", getCountText(context));
+		context.takeScreenshot("remaining_count");
+
+		context.runOnClient(client -> AutoRefillSettings.FROM_CONTAINERS.set(false));
+		context.waitTicks(3);
+		assertEquals("without containers", "0+50", getCountText(context));
+		context.runOnClient(client -> AutoRefillSettings.FROM_CONTAINERS.set(true));
+
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(1));
+		context.waitTicks(3);
+		assertEquals("ender pearls stack to 16", "1+5", getCountText(context));
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(2));
+		context.waitTicks(3);
+		assertEquals("a pickaxe has no count", "", getCountText(context));
+
+		// Left-handed players have their off hand where the count goes, and others the attack indicator
+		ClientSmokeTests.runCommands(server, "item replace entity @p weapon.offhand with minecraft:torch 12");
+		context.runOnClient(client -> client.options.attackIndicator().set(net.minecraft.client.AttackIndicatorStatus.HOTBAR));
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertEquals("off-hand torches behind a pickaxe", "0+12", getCountText(context));
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		context.takeScreenshot("remaining_count_attack_indicator");
+		context.runOnClient(client -> client.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.LEFT));
+		context.runOnClient(client -> client.options.broadcastOptions());
+		context.waitTicks(INPUT_WAIT_TICKS);
+		context.takeScreenshot("remaining_count_left_handed");
+		context.runOnClient(client -> {
+			client.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.RIGHT);
+			client.options.broadcastOptions();
+			client.options.attackIndicator().set(net.minecraft.client.AttackIndicatorStatus.CROSSHAIR);
+		});
+
+		// Refilling moves items between places, so the total may only change by what was used
+		ClientSmokeTests.runCommands(server, "clear @a", "item replace entity @p hotbar.0 with minecraft:oak_planks 9", "item replace entity @p inventory.4 with minecraft:ender_chest");
+		context.getInput().lookAt(0, 35);// far enough away not to place it inside the player
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		context.waitTicks(20);
+		assertEquals("before placing", "1+59", getCountText(context));
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		List<String> texts = new ArrayList<>();
+		for (int tick = 0; tick < 15; tick++) {
+			context.waitTicks(1);
+			if (!texts.contains(getCountText(context))) {
+				texts.add(getCountText(context));
+			}
+		}
+		assertEquals("hand refilled", 63 + 1, context.computeOnClient(client -> client.player.getMainHandItem().getCount()));
+		assertEquals("count while placing one and refilling", List.of("1+58"), texts);
+
+		ClientSmokeTests.runCommands(server, "gamemode creative @a");
+		context.waitTicks(INPUT_WAIT_TICKS);
+		assertEquals("no count in Creative", "", getCountText(context));
+		ClientSmokeTests.runCommands(server, "item replace entity @p enderchest.0 with minecraft:air", "item replace entity @p enderchest.1 with minecraft:air", "item replace entity @p enderchest.2 with minecraft:air");
+	}
+
+
+	private static String getCountText(ClientGameTestContext context) {
+
+		return context.computeOnClient(client -> RemainingCount.getCountText());
 	}
 
 
@@ -281,6 +440,7 @@ public class ClientFeatureTests implements FabricClientGameTest {
 		server.runOnServer(minecraftServer -> {
 			getPlayer(minecraftServer).getFoodData().setFoodLevel(9);
 			getPlayer(minecraftServer).getFoodData().setSaturation(3);
+			getPlayer(minecraftServer).getFoodData().addExhaustion(3);
 		});
 		ClientSmokeTests.runCommands(server, "item replace entity @p weapon.mainhand with minecraft:bread 5");
 		context.waitTicks(20);
@@ -291,6 +451,21 @@ public class ClientFeatureTests implements FabricClientGameTest {
 			context.waitTicks(5);
 		}
 		server.runOnServer(minecraftServer -> getPlayer(minecraftServer).getFoodData().setFoodLevel(20));
+
+		// Tooltips: a half drumstick, more saturation than hunger, and more hunger than saturation
+		String[] foods = {"bread", "golden_carrot", "cookie", "cooked_beef"};
+		for (int slot = 0; slot < foods.length; slot++) {
+			ClientSmokeTests.runCommands(server, "item replace entity @p inventory." + slot + " with minecraft:" + foods[slot]);
+		}
+		context.waitTicks(INPUT_WAIT_TICKS);
+		context.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
+		context.waitTicks(INPUT_WAIT_TICKS);
+		for (int slot = 0; slot < foods.length; slot++) {
+			ClientSmokeTests.moveCursorToSlot(context, 9 + slot);
+			context.waitTicks(3);
+			context.takeScreenshot("food_tooltip_" + foods[slot]);
+		}
+		context.setScreen(() -> null);
 	}
 
 
@@ -453,7 +628,8 @@ public class ClientFeatureTests implements FabricClientGameTest {
 	}
 
 
-	// A pretend layout (Dvorak): defaults follow their letters, WASD stays put, and picked keys stick
+	// A pretend layout (Dvorak): "/" and Zoom follow what they type, the rest keep their QWERTY
+	// positions, picked keys stick, and bindings from 0.2.3 (which moved nearly every key) go back
 	private static void checkKeyboardLayout(ClientGameTestContext context, TestServerContext server) {
 
 		TestInput input = context.getInput();
@@ -477,14 +653,16 @@ public class ClientFeatureTests implements FabricClientGameTest {
 			assertEquals("Dvorak's / opens the command box", true, context.computeOnClient(client -> client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen));
 			context.setScreen(() -> null);
 
-			assertEquals("forward's key", "" + findQwertyPosition('w'), context.computeOnClient(client -> "" + getPosition(client.options.keyUp)));
-			assertEquals("inventory's key, shared with right", "" + findQwertyPosition('d'), context.computeOnClient(client -> "" + getPosition(client.options.keyInventory)));
+			// Dvorak's Z is on QWERTY's "/"
+			for (var entry : getExpectedKeys().entrySet()) {
+				assertEquals(entry.getKey() + " position", findQwertyPosition(entry.getValue()), context.computeOnClient(client -> getPosition(findMapping(entry.getKey()))));
+			}
 
-			// Pick QWERTY's E position, which is the stored default, then the default itself again
-			for (char pickedKey : new char[] {'e', 'd', 'n'}) {
+			// Zoom's own Z, which now types "/"'s neighbor, and any other key, can both be picked
+			for (char pickedKey : new char[] {'z', '/', 'n'}) {
 				context.setScreen(() -> new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(null, Minecraft.getInstance().options));
 				context.waitTicks(INPUT_WAIT_TICKS);
-				if (pickedKey == 'e') {
+				if (pickedKey == 'z') {
 					context.runOnClient(client -> findKeyBindsList(client.gui.screen()).setScrollAmount(0));
 					context.waitTicks(3);
 					context.takeScreenshot("keybinds_layout_movement");
@@ -492,19 +670,42 @@ public class ClientFeatureTests implements FabricClientGameTest {
 					context.waitTicks(3);
 					context.takeScreenshot("keybinds_layout_inventory");
 				}
-				context.runOnClient(client -> ((net.minecraft.client.gui.screens.options.controls.KeyBindsScreen) client.gui.screen()).selectedKey = client.options.keyInventory);
+				context.runOnClient(client -> ((net.minecraft.client.gui.screens.options.controls.KeyBindsScreen) client.gui.screen()).selectedKey = ModKeys.ZOOM);
 				input.pressKey(findQwertyPosition(pickedKey));
 				context.waitTicks(3);
 				context.setScreen(() -> null);
-				assertEquals("inventory after picking " + pickedKey, "" + findQwertyPosition(pickedKey), context.computeOnClient(client -> "" + getPosition(client.options.keyInventory)));
+				assertEquals("Zoom after picking " + pickedKey, findQwertyPosition(pickedKey), context.computeOnClient(client -> getPosition(ModKeys.ZOOM)));
 			}
-			input.pressKey(findQwertyPosition('n'));
+			input.pressKey(findQwertyPosition('e'));
 			context.waitTicks(3);
-			assertEquals("picked key opens the inventory", true, context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen));
+			assertEquals("QWERTY's E opens the inventory", true, context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen));
 			context.setScreen(() -> null);
+
+			// As 0.2.3 saved them: inventory picked on QWERTY's E, which it stored as Dvorak's E, drop on
+			// a key of the player's own, and the rest untouched
+			context.runOnClient(client -> {
+				KeyboardLayout.setKeyReader((position, isShiftDown) -> 0);
+				ModKeys.ZOOM.setKey(ModKeys.ZOOM.getDefaultKey());
+			});
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				client.options.keyInventory.setKey(getKeyAt('d'));
+				client.options.keyDrop.setKey(getKeyAt('n'));
+				new BooleanSetting(ModFeatures.QUICK_FIXES.configKey(), "keyboardLayoutBindingsConverted", false).set(true);
+				new BooleanSetting(ModFeatures.QUICK_FIXES.configKey(), "keyboardLayoutPositionsRestored", false).set(false);
+				KeyboardLayout.setKeyReader((position, isShiftDown) -> isShiftDown ? 0 : dvorakByPosition.getOrDefault(position, '\0'));
+			});
+			context.waitTicks(3);
+			Map<String, Character> expectedKeys = getExpectedKeys();
+			expectedKeys.put("key.drop", 'n');
+			for (var entry : expectedKeys.entrySet()) {
+				assertEquals(entry.getKey() + " position after updating", findQwertyPosition(entry.getValue()), context.computeOnClient(client -> getPosition(findMapping(entry.getKey()))));
+			}
 		} finally {
 			context.runOnClient(client -> {
-				client.options.keyInventory.setKey(client.options.keyInventory.getDefaultKey());
+				for (var mapping : List.of(client.options.keyInventory, client.options.keyDrop, ModKeys.ZOOM)) {
+					mapping.setKey(mapping.getDefaultKey());
+				}
 				KeyboardLayout.setKeyReader((position, isShiftDown) -> org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyFromScancode(position, (short) (isShiftDown ? 1 : 0), !isShiftDown));
 			});
 			context.waitTicks(3);
@@ -516,6 +717,27 @@ public class ClientFeatureTests implements FabricClientGameTest {
 			.map(net.minecraft.client.KeyMapping::getName)
 			.toList()));
 		assertEquals("keys moved on QWERTY", "", moved);
+	}
+
+
+	// Where each key should be on Dvorak, named by the QWERTY key in that spot
+	private static Map<String, Character> getExpectedKeys() {
+
+		return new HashMap<>(Map.of(
+			"key.forward", 'w', "key.right", 'd', "key.inventory", 'e', "key.drop", 'q', "key.chat", 't', "key.swapOffhand", 'f',
+			ModKeys.AUTO_RUN.getName(), 'v', ModKeys.ZOOM.getName(), '/', "key.command", '['));
+	}
+
+
+	private static net.minecraft.client.KeyMapping findMapping(String name) {
+
+		return java.util.Arrays.stream(Minecraft.getInstance().options.keyMappings).filter(mapping -> mapping.getName().equals(name)).findFirst().orElseThrow();
+	}
+
+
+	private static InputConstants.Key getKeyAt(char qwertyKey) {
+
+		return InputConstants.Type.KEYBOARD.getOrCreate(findQwertyPosition(qwertyKey));
 	}
 
 
