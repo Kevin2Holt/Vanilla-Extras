@@ -17,7 +17,7 @@ public final class ModFeatures {
 	public static final Feature DATA_COMMAND_TOOLS = Feature.builder("dataCommandTools", "Data Command Tools").build();
 	public static final Feature ACCURATE_BLOCK_PLACEMENT = Feature.builder("accurateBlockPlacement", "Accurate Block Placement").anticheatRisky().build();
 	public static final Feature ACCOUNT_RE_LOGIN = Feature.builder("accountReLogin", "Account Re-Login").build();
-	public static final Feature QUICK_SHULKER_ACCESS = Feature.builder("quickShulkerAccess", "Quick Shulker Access").syncedToClient().build();
+	public static final Feature QUICK_CONTAINER_ACCESS = Feature.builder("quickShulkerAccess", "Quick Container Access").syncedToClient().build();
 	public static final Feature SOUND_MUFFLER = Feature.builder("soundMuffler", "Sound Muffler").build();
 	public static final Feature ALLOW_MENUS_IN_PORTALS = Feature.builder("allowMenusInPortals", "Allow Menus in Portals").anticheatRisky().build();
 	public static final Feature ZOOM = Feature.builder("zoom", "Zoom").build();
@@ -37,7 +37,7 @@ public final class ModFeatures {
 		DATA_COMMAND_TOOLS,
 		ACCURATE_BLOCK_PLACEMENT,
 		ACCOUNT_RE_LOGIN,
-		QUICK_SHULKER_ACCESS,
+		QUICK_CONTAINER_ACCESS,
 		SOUND_MUFFLER,
 		ALLOW_MENUS_IN_PORTALS,
 		ZOOM,

@@ -15,7 +15,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-// Tool Saver: a protected item left with 1 durability is "saved". Its next use could break it,
+// Tool Saver: a covered item left with 1 durability is "saved". Its next use could break it,
 // so the player's equipment lookup reports that slot as empty while it stays in the inventory:
 //
 //     Tools act like an empty hand (no mining speed, damage, or right-click use)
@@ -23,14 +23,15 @@ import java.util.function.Supplier;
 //     The item isn't drawn on the player model, for everyone watching
 //
 // The real item can still be moved, repaired, or dropped through the inventory, and Mending still
-// repairs it. Which items count is the player's own choice (tiers, types, named only), sent to the
+// repairs it. Which items count is the player's own choice (tiers, types, named or enchanted only), sent to the
 // server through PlayerOptions. Only players whose modded client turned it on are affected.
 public final class ToolSaver {
 	public static final int SAVED_DURABILITY = 1;// durability left when an item is saved
 
 	private static final String FEATURE_KEY = ModFeatures.TOOL_SAVER.configKey();
 
-	public static final BooleanSetting NAMED_ONLY = new BooleanSetting(FEATURE_KEY, "namedOnly", false);
+	public static final BooleanSetting NAMED_ONLY = new BooleanSetting(FEATURE_KEY, "namedOnly", true);
+	public static final BooleanSetting ENCHANTED_ONLY = new BooleanSetting(FEATURE_KEY, "enchantedOnly", false);
 	public static final Map<ToolSaverTier, BooleanSetting> TIER_SETTINGS = new EnumMap<>(ToolSaverTier.class);
 	public static final Map<ToolSaverType, BooleanSetting> TYPE_SETTINGS = new EnumMap<>(ToolSaverType.class);
 
@@ -57,6 +58,7 @@ public final class ToolSaver {
 	public static void register() {
 
 		PlayerOptions.registerSetting(NAMED_ONLY);
+		PlayerOptions.registerSetting(ENCHANTED_ONLY);
 		TIER_SETTINGS.values().forEach(PlayerOptions::registerSetting);
 		TYPE_SETTINGS.values().forEach(PlayerOptions::registerSetting);
 	}
@@ -80,13 +82,16 @@ public final class ToolSaver {
 	}
 
 
-	// Whether the item is one the player chose to protect, read through `isSettingOn`
+	// Whether the item is one the player chose to save, read through `isSettingOn`
 	public static boolean isCovered(ItemStack stack, Predicate<BooleanSetting> isSettingOn) {
 
 		if (!stack.isDamageableItem()) {
 			return false;
 		}
 		if (isSettingOn.test(NAMED_ONLY) && !stack.has(DataComponents.CUSTOM_NAME)) {
+			return false;
+		}
+		if (isSettingOn.test(ENCHANTED_ONLY) && !stack.isEnchanted()) {
 			return false;
 		}
 

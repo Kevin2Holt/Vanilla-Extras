@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Input;
 //     Keep Toggle Sprint After Respawn	= with Toggle Sprint on, sprint stays toggled on after dying
 public final class SprintFix {
 	private static boolean wasToggleSprintOn;
+	private static boolean isRestorePending;
 	private static LocalPlayer lastPlayer;
 
 
@@ -36,17 +37,22 @@ public final class SprintFix {
 			return;
 		}
 
-		// Respawning creates a new player; put toggle sprint back the way it was
-		if (player != lastPlayer && lastPlayer != null && wasToggleSprintOn && FeatureGate.isActive(QuickFixes.RESPAWN_SPRINT_FIX)
-			&& client.options.toggleSprint().get() && !client.options.keySprint.isDown()) {
-			client.options.keySprint.setDown(true);
+		// Respawning creates a new player
+		if (player != lastPlayer) {
+			isRestorePending = lastPlayer != null && wasToggleSprintOn;
+			lastPlayer = player;
 		}
-		lastPlayer = player;
 
-		// Only remember the state while alive and in the world, since death and menus release keys
-		if (client.gui.screen() == null && player.isAlive()) {
-			wasToggleSprintOn = client.options.toggleSprint().get() && client.options.keySprint.isDown();
+		// Death, the death screen, and the loading screen each release or flip toggled keys, so wait
+		// until all of them are over before restoring or remembering anything
+		if (client.gui.screen() != null || !player.isAlive()) {
+			return;
 		}
+		if (isRestorePending) {
+			isRestorePending = false;
+			restoreToggleSprint(client);
+		}
+		wasToggleSprintOn = client.options.toggleSprint().get() && client.options.keySprint.isDown();
 	}
 
 
@@ -57,5 +63,15 @@ public final class SprintFix {
 		}
 
 		return new Input(input.forward(), input.backward(), input.left(), input.right(), input.jump(), input.shift(), true);
+	}
+
+
+
+	private static void restoreToggleSprint(Minecraft client) {
+
+		boolean isToggleMode = client.options.toggleSprint().get();
+		if (isToggleMode && !client.options.keySprint.isDown() && FeatureGate.isActive(QuickFixes.RESPAWN_SPRINT_FIX)) {
+			client.options.keySprint.setDown(true);// in toggle mode this flips it, so only while it's off
+		}
 	}
 }

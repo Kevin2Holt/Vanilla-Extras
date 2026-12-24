@@ -3,14 +3,17 @@ package com.kevin2holt.vanillaextras.client.guifixes;
 import com.kevin2holt.vanillaextras.VanillaExtras;
 import com.kevin2holt.vanillaextras.client.FeatureGate;
 import com.kevin2holt.vanillaextras.client.mixin.HudAccessor;
+import com.kevin2holt.vanillaextras.config.BooleanSetting;
 import com.kevin2holt.vanillaextras.feature.GuiFixes;
+import com.kevin2holt.vanillaextras.feature.ModFeatures;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
@@ -21,16 +24,22 @@ import net.minecraft.world.entity.player.Player;
 // The HUD bar fixes:
 //
 //     Stacked Stat Bars	= health, absorption, armor, and toughness past 20 stack in one row as
-//     						  new-colored layers with a "x2" count, instead of piling up rows.
-//     						  Adds a toughness bar on the right, above food.
-//     Mount HUD fix		= your food bar stays visible while riding, stacked above the mount's
-//     						  hearts (the jump bar half lives in HudMixin)
+//     						  new-colored layers (StatIcons), with a "x2" count, instead of piling
+//     						  up rows. Lost extra hearts flash in place before they go. Adds a
+//     						  toughness bar above the armor bar. Empty armor and toughness icons
+//     						  aren't drawn.
+//     Mount HUD fix		= your food bar stays where it is while riding, with the mount's hearts
+//     						  above it, then air bubbles (HudMixin keeps the food bar and handles the
+//     						  jump bar). In Creative there's no food bar, so the hearts stay in
+//     						  vanilla's place, just above the jump bar's.
 //
 // Vanilla bars are swapped through Fabric's HUD registry, which positions them. Replaced vanilla
 // bars draw where vanilla would (Fabric shifts them); new bars draw where Fabric says.
 public final class StatBars {
+	public static final BooleanSetting SHOW_LAYER_COUNT = new BooleanSetting(ModFeatures.GUI_FIXES.configKey(), "statBarLayerCount", true);
+
 	private static final Identifier TOUGHNESS_BAR = Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, "toughness_bar");
-	private static final Identifier MOUNT_FOOD_BAR = Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, "mount_food_bar");
+	private static final Identifier MOUNT_HEARTS_ABOVE_FOOD = Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, "mount_hearts_above_food");
 
 	private static final int ICONS_PER_ROW = 10;
 	private static final int POINTS_PER_ICON = 2;
@@ -43,23 +52,9 @@ public final class StatBars {
 	private static final int COUNT_TEXT_Y_OFFSET = 1;
 	private static final int COUNT_TEXT_COLOR = 0xFFFFFFFF;
 
-	// One color per extra layer, repeating after the last
-	private static final int[] LAYER_COLORS = {
-		0xFFFF8C1A,
-		0xFFF5E033,
-		0xFF4CD964,
-		0xFF33CCE6,
-		0xFF4D7CFF,
-		0xFFB05CFF,
-		0xFFFF66CC,
-		0xFFF0F0F0
-	};
-	private static final int TOUGHNESS_COLOR = 0xFF5FD3C7;
-	private static final int EMPTY_TOUGHNESS_COLOR = 0xFF3A3A3A;
-
-	private static final Identifier ARMOR_EMPTY_SPRITE = Identifier.withDefaultNamespace("hud/armor_empty");
-	private static final Identifier ARMOR_HALF_SPRITE = Identifier.withDefaultNamespace("hud/armor_half");
-	private static final Identifier ARMOR_FULL_SPRITE = Identifier.withDefaultNamespace("hud/armor_full");
+	private static final LossFlash HEALTH_LOSS = new LossFlash();
+	private static final LossFlash ABSORPTION_LOSS = new LossFlash();
+	private static Player trackedPlayer;
 
 
 	private StatBars() {
@@ -68,31 +63,66 @@ public final class StatBars {
 
 	public static void register() {
 
-		HudElementRegistry.replaceElement(VanillaHudElements.HEALTH_BAR, original -> (graphics, deltaTracker) -> {
+		ClientTickEvents.END_CLIENT_TICK.register(client -> trackLosses(getHudPlayer()));
+
+		HudElementRegistry.replaceElement(VanillaHudElements.HEALTH_BAR, original -> graphics -> {
 			if (!isStackingActive() || !drawStackedHealth(graphics)) {
-				original.extractRenderState(graphics, deltaTracker);
+				original.extractRenderState(graphics);
 			}
 		});
 		HudStatusBarHeightRegistry.replaceLeft(VanillaHudElements.HEALTH_BAR, original -> player -> {
 			if (!isStackingActive() || !needsStackedHealth(player)) {
 				return original.getStatusBarHeight(player);
 			}
-			return player.getAbsorptionAmount() > 0 ? ROW_HEIGHT * 2 : ROW_HEIGHT;
+			return ABSORPTION_LOSS.getSpan(getAbsorption(player)) > 0 ? ROW_HEIGHT * 2 : ROW_HEIGHT;
 		});
 
-		HudElementRegistry.replaceElement(VanillaHudElements.ARMOR_BAR, original -> (graphics, deltaTracker) -> {
+		HudElementRegistry.replaceElement(VanillaHudElements.ARMOR_BAR, original -> graphics -> {
 			if (!isStackingActive() || !drawStackedArmor(graphics)) {
-				original.extractRenderState(graphics, deltaTracker);
+				original.extractRenderState(graphics);
 			}
 		});
 
-		HudStatusBarHeightRegistry.addRight(TOUGHNESS_BAR, player -> isStackingActive() && getToughness(player) > 0 ? ROW_HEIGHT : 0);
-		HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, TOUGHNESS_BAR, StatBars::drawToughness);
+		HudStatusBarHeightRegistry.addLeft(TOUGHNESS_BAR, player -> isStackingActive() && getToughness(player) > 0 ? ROW_HEIGHT : 0);
+		HudElementRegistry.attachElementAfter(VanillaHudElements.ARMOR_BAR, TOUGHNESS_BAR, StatBars::drawToughness);
 
-		HudStatusBarHeightRegistry.addRight(MOUNT_FOOD_BAR, player -> isMountFoodShown() ? ROW_HEIGHT : 0);
-		HudElementRegistry.attachElementAfter(VanillaHudElements.MOUNT_HEALTH, MOUNT_FOOD_BAR, StatBars::drawMountFood);
+		registerMountHearts();
 	}
 
+
+
+	// The mount's row gives up its place under the food bar and takes one above it. The new
+	// element only reserves the space; the hearts themselves are vanilla's, drawn shifted.
+	private static void registerMountHearts() {
+
+		HudStatusBarHeightRegistry.replaceRight(VanillaHudElements.MOUNT_HEALTH, original -> player -> isMountAboveFood() ? 0 : original.getStatusBarHeight(player));
+		HudStatusBarHeightRegistry.replaceRight(VanillaHudElements.FOOD_BAR, original -> player -> isMountAboveFood() ? ROW_HEIGHT : original.getStatusBarHeight(player));
+		HudStatusBarHeightRegistry.addRight(MOUNT_HEARTS_ABOVE_FOOD, player -> isMountAboveFood() ? getMountHeartRows() * ROW_HEIGHT : 0);
+		HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, MOUNT_HEARTS_ABOVE_FOOD, graphics -> {
+		});
+
+		HudElementRegistry.replaceElement(VanillaHudElements.MOUNT_HEALTH, original -> graphics -> {
+			if (!isMountAboveFood()) {
+				original.extractRenderState(graphics);
+				return;
+			}
+			int yFromBottom = HudStatusBarHeightRegistry.getHeight(MOUNT_HEARTS_ABOVE_FOOD) - (getMountHeartRows() - 1) * ROW_HEIGHT;
+			drawShifted(graphics, original, VANILLA_HEALTH_Y_FROM_BOTTOM - yFromBottom);
+		});
+
+		// Vanilla already leaves room for the mount's hearts under the bubbles, so take back the
+		// extra food row Fabric adds to that
+		HudElementRegistry.replaceElement(VanillaHudElements.AIR_BAR, original -> graphics -> drawShifted(graphics, original, isMountAboveFood() ? ROW_HEIGHT : 0));
+	}
+
+
+	private static void drawShifted(GuiGraphicsExtractor graphics, HudElement element, int yOffset) {
+
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(0, yOffset);
+		element.extractRenderState(graphics);
+		graphics.pose().popMatrix();
+	}
 
 
 	private static boolean isStackingActive() {
@@ -118,9 +148,43 @@ public final class StatBars {
 	}
 
 
+	private static int getAbsorption(Player player) {
+
+		return Mth.ceil(player.getAbsorptionAmount());
+	}
+
+
+	// Vanilla keeps showing lost health for about a second, and would give it extra rows
+	private static int getVanillaShownHealth() {
+
+		return ((HudAccessor) Minecraft.getInstance().gui.hud).vanillaExtras$getDisplayHealth();
+	}
+
+
 	private static boolean needsStackedHealth(Player player) {
 
-		return getMaxHealth(player) > POINTS_PER_LAYER || player.getAbsorptionAmount() > 0;
+		return getMaxHealth(player) > POINTS_PER_LAYER
+			|| HEALTH_LOSS.getSpan(Mth.ceil(player.getHealth())) > POINTS_PER_LAYER
+			|| ABSORPTION_LOSS.getSpan(getAbsorption(player)) > 0
+			|| getVanillaShownHealth() > POINTS_PER_LAYER;
+	}
+
+
+	private static void trackLosses(Player player) {
+
+		if (player == null) {
+			trackedPlayer = null;
+			return;
+		}
+
+		int health = Mth.ceil(player.getHealth());
+		if (player != trackedPlayer) {
+			trackedPlayer = player;
+			HEALTH_LOSS.reset(health);
+			ABSORPTION_LOSS.reset(getAbsorption(player));
+		}
+		HEALTH_LOSS.update(health);
+		ABSORPTION_LOSS.update(getAbsorption(player));
 	}
 
 
@@ -139,26 +203,23 @@ public final class StatBars {
 		}
 
 		boolean isHardcore = player.level().getLevelData().isHardcore();
-		String heartType = getHeartType(player);
+		StatIcons.HeartState heartState = getHeartState(player);
 		int xLeft = graphics.guiWidth() / 2 - HOTBAR_HALF_WIDTH;
 		int yHealth = graphics.guiHeight() - VANILLA_HEALTH_Y_FROM_BOTTOM;
 
-		int containers = Math.min(ICONS_PER_ROW, Mth.ceil(getMaxHealth(player) / POINTS_PER_ICON));
-		for (int icon = 0; icon < containers; icon++) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, getHeartSprite("container", isHardcore, false), xLeft + icon * ICON_SPACING, yHealth, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
-		}
 		int health = Mth.ceil(player.getHealth());
-		drawLayeredRow(graphics, xLeft, yHealth, health, containers, (x, y, layer, isHalf) -> drawHeart(graphics, x, y, layer, isHalf, heartType, isHardcore));
+		int containers = Math.min(ICONS_PER_ROW, Mth.ceil(Math.max(getMaxHealth(player), HEALTH_LOSS.getSpan(health)) / POINTS_PER_ICON));
+		drawContainers(graphics, xLeft, yHealth, containers, isHardcore);
+		drawLayeredRow(graphics, xLeft, yHealth, HEALTH_LOSS.getShownPoints(health), containers, (layer, isHalf) -> StatIcons.getHeart(layer, heartState, isHardcore, isHalf));
 
-		int absorption = Mth.ceil(player.getAbsorptionAmount());
-		if (absorption > 0) {
+		int absorption = getAbsorption(player);
+		int absorptionSpan = ABSORPTION_LOSS.getSpan(absorption);
+		if (absorptionSpan > 0) {
 			int yAbsorption = yHealth - ROW_HEIGHT;
-			int absorptionIcons = absorption > POINTS_PER_LAYER ? ICONS_PER_ROW : Mth.ceil(absorption / (float) POINTS_PER_ICON);
-			for (int icon = 0; icon < absorptionIcons; icon++) {
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, getHeartSprite("container", isHardcore, false), xLeft + icon * ICON_SPACING, yAbsorption, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
-			}
-			String absorptionType = heartType.equals("withered") ? heartType : "absorbing";
-			drawLayeredRow(graphics, xLeft, yAbsorption, absorption, absorptionIcons, (x, y, layer, isHalf) -> drawHeart(graphics, x, y, layer, isHalf, absorptionType, isHardcore));
+			int absorptionIcons = Math.min(ICONS_PER_ROW, Mth.ceil(absorptionSpan / (float) POINTS_PER_ICON));
+			boolean isWithered = heartState == StatIcons.HeartState.WITHERED;
+			drawContainers(graphics, xLeft, yAbsorption, absorptionIcons, isHardcore);
+			drawLayeredRow(graphics, xLeft, yAbsorption, ABSORPTION_LOSS.getShownPoints(absorption), absorptionIcons, (layer, isHalf) -> StatIcons.getAbsorptionHeart(layer, isWithered, isHardcore, isHalf));
 		}
 
 		return true;
@@ -173,38 +234,26 @@ public final class StatBars {
 		}
 
 		int armor = player.getArmorValue();
-		if (armor <= POINTS_PER_LAYER && !needsStackedHealth(player)) {
-			return false;
-		}
 		if (armor <= 0) {
 			return true;
 		}
 
 		// Where vanilla would put the armor row (above its own health rows); Fabric then moves it
 		// down to sit right above the stacked health
-		float maxHealth = Math.max(getMaxHealth(player), Mth.ceil(player.getHealth()));
-		int absorption = Mth.ceil(player.getAbsorptionAmount());
+		float maxHealth = Math.max(getMaxHealth(player), Math.max(getVanillaShownHealth(), Mth.ceil(player.getHealth())));
+		int absorption = getAbsorption(player);
 		int vanillaHealthRows = Mth.ceil((maxHealth + absorption) / POINTS_PER_ICON / ICONS_PER_ROW);
 		int vanillaRowHeight = Math.max(ROW_HEIGHT - (vanillaHealthRows - 2), 3);
 		int xLeft = graphics.guiWidth() / 2 - HOTBAR_HALF_WIDTH;
 		int yArmor = graphics.guiHeight() - VANILLA_HEALTH_Y_FROM_BOTTOM - (vanillaHealthRows - 1) * vanillaRowHeight - ROW_HEIGHT;
 
-		for (int icon = 0; icon < ICONS_PER_ROW; icon++) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARMOR_EMPTY_SPRITE, xLeft + icon * ICON_SPACING, yArmor, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
-		}
-		drawLayeredRow(graphics, xLeft, yArmor, armor, ICONS_PER_ROW, (x, y, layer, isHalf) -> {
-			if (layer == 0) {
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, isHalf ? ARMOR_HALF_SPRITE : ARMOR_FULL_SPRITE, x, y, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
-			} else {
-				PixelIcons.drawIcon(graphics, PixelIcons.CHESTPLATE, x, y, getLayerColor(layer), isHalf);
-			}
-		});
+		drawLayeredRow(graphics, xLeft, yArmor, armor, ICONS_PER_ROW, StatIcons::getArmor);
 
 		return true;
 	}
 
 
-	private static void drawToughness(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+	private static void drawToughness(GuiGraphicsExtractor graphics) {
 
 		Player player = getHudPlayer();
 		if (!isStackingActive() || player == null) {
@@ -216,63 +265,45 @@ public final class StatBars {
 			return;
 		}
 
-		int xRight = graphics.guiWidth() / 2 + HOTBAR_HALF_WIDTH;
+		int xLeft = graphics.guiWidth() / 2 - HOTBAR_HALF_WIDTH;
 		int y = graphics.guiHeight() - HudStatusBarHeightRegistry.getHeight(TOUGHNESS_BAR);
-		int firstX = xRight - ICONS_PER_ROW * ICON_SPACING - 1;
-
-		for (int icon = 0; icon < ICONS_PER_ROW; icon++) {
-			PixelIcons.drawOutline(graphics, PixelIcons.SHIELD, firstX + icon * ICON_SPACING, y, EMPTY_TOUGHNESS_COLOR);
-		}
-		drawLayeredRow(graphics, firstX, y, toughness, ICONS_PER_ROW, (x, iconY, layer, isHalf) -> {
-			PixelIcons.drawIcon(graphics, PixelIcons.SHIELD, x, iconY, layer == 0 ? TOUGHNESS_COLOR : getLayerColor(layer), isHalf);
-		}, true);
+		drawLayeredRow(graphics, xLeft, y, toughness, ICONS_PER_ROW, StatIcons::getToughness);
 	}
 
 
-	private static boolean isMountFoodShown() {
+	// Riding something with hearts, with a food bar on screen for them to go above (not in Creative)
+	public static boolean isMountAboveFood() {
 
-		Minecraft minecraft = Minecraft.getInstance();
-		if (!FeatureGate.isActive(GuiFixes.MOUNT_HUD) || getHudPlayer() == null) {
-			return false;
-		}
+		return FeatureGate.isActive(GuiFixes.MOUNT_HUD) && getHudPlayer() != null && getMountHeartRows() > 0;
+	}
 
-		HudAccessor hud = (HudAccessor) minecraft.gui.hud;
+
+	private static int getMountHeartRows() {
+
+		HudAccessor hud = (HudAccessor) Minecraft.getInstance().gui.hud;
 		LivingEntity vehicle = hud.vanillaExtras$getPlayerVehicleWithHealth();
-		return vehicle != null && hud.vanillaExtras$getVehicleMaxHearts(vehicle) > 0;
+		return Mth.ceil(hud.vanillaExtras$getVehicleMaxHearts(vehicle) / (float) ICONS_PER_ROW);
 	}
 
 
-	// Vanilla skips the food bar while the mount's hearts are showing; draw it above them
-	private static void drawMountFood(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
 
-		if (!isMountFoodShown()) {
-			return;
+	private static void drawContainers(GuiGraphicsExtractor graphics, int xLeft, int y, int count, boolean isHardcore) {
+
+		for (int icon = 0; icon < count; icon++) {
+			graphics.blitSprite(GuiPipeline.TEXTURED, StatIcons.getHeartContainerSprite(isHardcore), xLeft + icon * ICON_SPACING, y, PixelIcon.ICON_SIZE, PixelIcon.ICON_SIZE);
 		}
-
-		Minecraft minecraft = Minecraft.getInstance();
-		int xRight = graphics.guiWidth() / 2 + HOTBAR_HALF_WIDTH;
-		int y = graphics.guiHeight() - HudStatusBarHeightRegistry.getHeight(MOUNT_FOOD_BAR);
-		((HudAccessor) minecraft.gui.hud).vanillaExtras$extractFood(graphics, getHudPlayer(), y, xRight);
 	}
 
 
+	private interface LayerIcons {
 
-	private interface IconDrawer {
-
-		void draw(int x, int y, int layer, boolean isHalf);
+		PixelIcon get(int layer, boolean isHalf);
 	}
 
 
-	private static void drawLayeredRow(GuiGraphicsExtractor graphics, int xLeft, int y, int points, int iconCount, IconDrawer drawer) {
-
-		drawLayeredRow(graphics, xLeft, y, points, iconCount, drawer, false);
-	}
-
-
-	// Draws `points` (2 per icon) as one row: the layer under the top one fills the row, and the
-	// top layer covers it as far as it reaches. A "xN" count shows when there are 2+ layers.
-	// Right-side bars fill from the right, like food.
-	private static void drawLayeredRow(GuiGraphicsExtractor graphics, int xLeft, int y, int points, int iconCount, IconDrawer drawer, boolean isRightSide) {
+	// Draws `points` (2 per icon) as one row: the top layer as far as it reaches, and the layer under
+	// it over the rest. A "xN" count shows when there are 2+ layers.
+	private static void drawLayeredRow(GuiGraphicsExtractor graphics, int xLeft, int y, int points, int iconCount, LayerIcons icons) {
 
 		if (points <= 0) {
 			return;
@@ -282,71 +313,35 @@ public final class StatBars {
 		int topLayerPoints = points - topLayer * POINTS_PER_LAYER;
 
 		for (int icon = 0; icon < iconCount; icon++) {
-			int x = isRightSide ? xLeft + (iconCount - 1 - icon) * ICON_SPACING : xLeft + icon * ICON_SPACING;
-			int iconPoints = icon * POINTS_PER_ICON;
+			int x = xLeft + icon * ICON_SPACING;
+			int pointsLeft = topLayerPoints - icon * POINTS_PER_ICON;
 
-			if (topLayer > 0) {
-				drawer.draw(x, y, topLayer - 1, false);
+			if (topLayer > 0 && pointsLeft < POINTS_PER_ICON) {
+				icons.get(topLayer - 1, false).draw(graphics, x, y);
 			}
-			if (iconPoints + 1 < topLayerPoints) {
-				drawer.draw(x, y, topLayer, false);
-			} else if (iconPoints + 1 == topLayerPoints) {
-				drawer.draw(x, y, topLayer, true);
+			if (pointsLeft > 0) {
+				icons.get(topLayer, pointsLeft < POINTS_PER_ICON).draw(graphics, x, y);
 			}
 		}
 
-		if (topLayer > 0) {
+		if (topLayer > 0 && SHOW_LAYER_COUNT.get()) {
 			Minecraft minecraft = Minecraft.getInstance();
 			String countText = "x" + (topLayer + 1);
-			int textX = isRightSide
-				? xLeft + iconCount * ICON_SPACING + 1 + COUNT_TEXT_GAP
-				: xLeft - minecraft.font.width(countText) - COUNT_TEXT_GAP;
+			int textX = xLeft - minecraft.font.width(countText) - COUNT_TEXT_GAP;
 			graphics.text(minecraft.font, countText, textX, y + COUNT_TEXT_Y_OFFSET, COUNT_TEXT_COLOR, true);
 		}
 	}
 
 
-	private static void drawHeart(GuiGraphicsExtractor graphics, int x, int y, int layer, boolean isHalf, String heartType, boolean isHardcore) {
-
-		// Status hearts (poison, wither, frozen) and absorption keep their own look on every layer
-		if (layer == 0 || !heartType.isEmpty()) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, getHeartSprite(heartType, isHardcore, isHalf), x, y, PixelIcons.ICON_SIZE, PixelIcons.ICON_SIZE);
-		} else {
-			PixelIcons.drawIcon(graphics, PixelIcons.HEART, x, y, getLayerColor(layer), isHalf);
-		}
-	}
-
-
-	private static int getLayerColor(int layer) {
-
-		return LAYER_COLORS[(layer - 1) % LAYER_COLORS.length];
-	}
-
-
-	// "" for normal hearts, otherwise the vanilla sprite prefix
-	private static String getHeartType(Player player) {
+	private static StatIcons.HeartState getHeartState(Player player) {
 
 		if (player.hasEffect(MobEffects.POISON)) {
-			return "poisoned";
+			return StatIcons.HeartState.POISONED;
 		}
 		if (player.hasEffect(MobEffects.WITHER)) {
-			return "withered";
-		}
-		if (player.isFullyFrozen()) {
-			return "frozen";
+			return StatIcons.HeartState.WITHERED;
 		}
 
-		return "";
-	}
-
-
-	private static Identifier getHeartSprite(String heartType, boolean isHardcore, boolean isHalf) {
-
-		if (heartType.equals("container")) {
-			return Identifier.withDefaultNamespace("hud/heart/container" + (isHardcore ? "_hardcore" : ""));
-		}
-
-		String prefix = heartType.isEmpty() ? "" : heartType + "_";
-		return Identifier.withDefaultNamespace("hud/heart/" + prefix + (isHardcore ? "hardcore_" : "") + (isHalf ? "half" : "full"));
+		return player.isFullyFrozen() ? StatIcons.HeartState.FROZEN : StatIcons.HeartState.NORMAL;
 	}
 }

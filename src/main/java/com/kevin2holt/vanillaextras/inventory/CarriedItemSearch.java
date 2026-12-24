@@ -50,6 +50,14 @@ public final class CarriedItemSearch {
 	// With isFromContainersAllowed false, only steps 1 and 2 are returned.
 	public static List<ItemSource> getSources(Player player, int skippedSlot, boolean isFromContainersAllowed) {
 
+		return getSources(player, skippedSlot, isFromContainersAllowed, player.getEnderChestInventory());
+	}
+
+
+	// enderChest: what the ender chest holds. A client's own copy of it is always empty, so it has
+	// to pass in what the server told it.
+	public static List<ItemSource> getSources(Player player, int skippedSlot, boolean isFromContainersAllowed, Container enderChest) {
+
 		Inventory inventory = player.getInventory();
 		List<ItemSource> sources = new ArrayList<>();
 
@@ -75,7 +83,6 @@ public final class CarriedItemSearch {
 		}
 
 		if (isCarryingEnderChest(carriedStacks)) {
-			Container enderChest = player.getEnderChestInventory();
 			addSlotSources(sources, enderChest, 0, enderChest.getContainerSize(), NO_SKIPPED_SLOT);
 
 			for (int slot = 0; slot < enderChest.getContainerSize(); slot++) {
@@ -162,6 +169,14 @@ public final class CarriedItemSearch {
 
 
 		@Override
+		public int count(Predicate<ItemStack> filter) {
+
+			ItemStack stack = this.container.getItem(this.slot);
+			return !stack.isEmpty() && filter.test(stack) ? stack.getCount() : 0;
+		}
+
+
+		@Override
 		public ItemStack take(Predicate<ItemStack> filter, int maxCount) {
 
 			ItemStack stack = this.container.getItem(this.slot);
@@ -208,6 +223,21 @@ public final class CarriedItemSearch {
 				.filter(stack -> !stack.isEmpty() && filter.test(stack))
 				.findFirst()
 				.orElse(ItemStack.EMPTY);
+		}
+
+
+		@Override
+		public int count(Predicate<ItemStack> filter) {
+
+			T contents = this.containerItem.get(this.componentType);
+			if (contents == null) {
+				return 0;
+			}
+
+			return contents.itemCopies()
+				.filter(stack -> !stack.isEmpty() && filter.test(stack))
+				.mapToInt(ItemStack::getCount)
+				.sum();
 		}
 
 

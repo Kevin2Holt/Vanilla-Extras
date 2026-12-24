@@ -12,6 +12,10 @@ public interface ItemSource {
 	ItemStack peek(Predicate<ItemStack> filter);
 
 
+	// How many items here pass the filter, across every stored stack
+	int count(Predicate<ItemStack> filter);
+
+
 	// Removes up to maxCount items from the first stack here that passes the filter and returns
 	// them (EMPTY if none). Never mixes two stored stacks, so the result has one set of components.
 	ItemStack take(Predicate<ItemStack> filter, int maxCount);

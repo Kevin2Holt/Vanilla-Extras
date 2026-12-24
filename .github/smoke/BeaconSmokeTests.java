@@ -1,5 +1,6 @@
 package com.kevin2holt.vanillaextras.smoke;
 
+import com.kevin2holt.vanillaextras.beacon.HealingTier;
 import com.kevin2holt.vanillaextras.beacon.SaturationBeacon;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -65,36 +66,36 @@ public class BeaconSmokeTests implements ModInitializer {
 		ServerLevel level = server.overworld();
 		level.getChunk(0, 0);
 
-		// Full diamond/netherite base
-		buildBase(level, FULL_LAYERS, Blocks.DIAMOND_BLOCK, Blocks.NETHERITE_BLOCK);
-		expectEffect(level, "full diamond base, Regeneration stored", MobEffects.REGENERATION, FULL_LAYERS, MobEffects.SATURATION);
-		expectEffect(level, "full diamond base, Saturation stored", MobEffects.SATURATION, FULL_LAYERS, MobEffects.SATURATION);
-		expectEffect(level, "full diamond base, Speed secondary untouched", MobEffects.SPEED, FULL_LAYERS, MobEffects.SPEED);
-		expectIcon(level, "full diamond base shows Saturation", FULL_LAYERS, true);
+		// Every base, with either healing effect stored
+		expectTier(level, "netherite", Blocks.NETHERITE_BLOCK, Blocks.NETHERITE_BLOCK, HealingTier.SATURATION);
+		expectTier(level, "diamond", Blocks.DIAMOND_BLOCK, Blocks.DIAMOND_BLOCK, HealingTier.REGENERATION_II);
+		expectTier(level, "diamond and netherite", Blocks.DIAMOND_BLOCK, Blocks.NETHERITE_BLOCK, HealingTier.REGENERATION_II);
+		expectTier(level, "iron", Blocks.IRON_BLOCK, Blocks.IRON_BLOCK, HealingTier.REGENERATION);
+		expectTier(level, "netherite and iron", Blocks.NETHERITE_BLOCK, Blocks.IRON_BLOCK, HealingTier.REGENERATION);
 
-		// One block swapped to iron, then swapped back
-		level.setBlock(BEACON_POS.offset(4, -4, 4), Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
-		expectEffect(level, "one iron block, Saturation stored", MobEffects.SATURATION, FULL_LAYERS, MobEffects.REGENERATION);
-		expectIcon(level, "one iron block shows Regeneration", FULL_LAYERS, false);
-		level.setBlock(BEACON_POS.offset(4, -4, 4), Blocks.DIAMOND_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
-		expectEffect(level, "iron swapped back to diamond", MobEffects.SATURATION, FULL_LAYERS, MobEffects.SATURATION);
+		// One corner of a netherite base swapped, then swapped back
+		BlockPos cornerPos = BEACON_POS.offset(4, -4, 4);
+		buildBase(level, FULL_LAYERS, Blocks.NETHERITE_BLOCK, Blocks.NETHERITE_BLOCK);
+		expectEffect(level, "netherite base, Speed secondary untouched", MobEffects.SPEED, FULL_LAYERS, MobEffects.SPEED);
+		level.setBlock(cornerPos, Blocks.DIAMOND_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+		expectIcon(level, "one diamond block shows Regeneration II", FULL_LAYERS, HealingTier.REGENERATION_II);
+		expectEffect(level, "one diamond block, Saturation stored", MobEffects.SATURATION, FULL_LAYERS, MobEffects.REGENERATION);
+		level.setBlock(cornerPos, Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+		expectIcon(level, "one iron block shows Regeneration", FULL_LAYERS, HealingTier.REGENERATION);
+		level.setBlock(cornerPos, Blocks.NETHERITE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+		expectEffect(level, "swapped back to netherite", MobEffects.SATURATION, FULL_LAYERS, MobEffects.SATURATION);
 
-		// Whole base iron
-		buildBase(level, FULL_LAYERS, Blocks.IRON_BLOCK, Blocks.IRON_BLOCK);
-		expectEffect(level, "full iron base, Saturation stored", MobEffects.SATURATION, FULL_LAYERS, MobEffects.REGENERATION);
-		expectIcon(level, "full iron base shows Regeneration", FULL_LAYERS, false);
-
-		// Partial diamond bases: icon switches, effect never becomes Saturation
+		// Unfinished netherite bases: the icon switches, but the effect never becomes Saturation
 		for (int layerCount = 1; layerCount < FULL_LAYERS; layerCount++) {
 			clearBase(level);
-			buildBase(level, layerCount, Blocks.DIAMOND_BLOCK, Blocks.NETHERITE_BLOCK);
-			expectIcon(level, layerCount + "-layer diamond base shows Saturation", layerCount, true);
-			expectEffect(level, layerCount + "-layer diamond base, Saturation stored", MobEffects.SATURATION, layerCount, MobEffects.REGENERATION);
+			buildBase(level, layerCount, Blocks.NETHERITE_BLOCK, Blocks.NETHERITE_BLOCK);
+			expectIcon(level, layerCount + "-layer netherite base shows Saturation", layerCount, HealingTier.SATURATION);
+			expectEffect(level, layerCount + "-layer netherite base, Saturation stored", MobEffects.SATURATION, layerCount, MobEffects.REGENERATION);
 		}
 
 		// No base at all
 		clearBase(level);
-		expectIcon(level, "no base shows Regeneration", 0, false);
+		expectIcon(level, "no base shows Regeneration", 0, HealingTier.REGENERATION);
 
 		runReselectionTests();
 
@@ -171,10 +172,22 @@ public class BeaconSmokeTests implements ModInitializer {
 	}
 
 
-	private void expectIcon(ServerLevel level, String caseName, int levels, boolean isSaturationExpected) {
+	private void expectIcon(ServerLevel level, String caseName, int levels, HealingTier expectedTier) {
 
-		boolean isSaturationShown = SaturationBeacon.isSaturationShown(level, BEACON_POS, levels);
-		report(caseName, isSaturationShown == isSaturationExpected, String.valueOf(isSaturationExpected), String.valueOf(isSaturationShown));
+		HealingTier shownTier = SaturationBeacon.findShownTier(level, BEACON_POS, levels);
+		report(caseName, shownTier == expectedTier, expectedTier.name(), shownTier.name());
+	}
+
+
+	// Checks the icon, the live tier, and the effect for both stored choices on one full base
+	private void expectTier(ServerLevel level, String baseName, Block evenLayerBlock, Block oddLayerBlock, HealingTier expectedTier) {
+
+		buildBase(level, FULL_LAYERS, evenLayerBlock, oddLayerBlock);
+		expectIcon(level, baseName + " base icon", FULL_LAYERS, expectedTier);
+		HealingTier actualTier = SaturationBeacon.findHealingTier(level, BEACON_POS, FULL_LAYERS);
+		report(baseName + " base tier", actualTier == expectedTier, expectedTier.name(), actualTier.name());
+		expectEffect(level, baseName + " base, Regeneration stored", MobEffects.REGENERATION, FULL_LAYERS, expectedTier.effect());
+		expectEffect(level, baseName + " base, Saturation stored", MobEffects.SATURATION, FULL_LAYERS, expectedTier.effect());
 	}
 
 

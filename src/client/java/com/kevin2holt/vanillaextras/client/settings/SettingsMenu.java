@@ -16,8 +16,8 @@ public final class SettingsMenu {
 	public static final Component MENU_TITLE = Component.literal("Vanilla Extras");
 	public static final Component OPTIONS_BUTTON_LABEL = Component.literal("Extras");
 
-	// Config-only: adds an "Extras" button to the vanilla Options screen
-	public static final BooleanSetting SHOW_OPTIONS_SCREEN_BUTTON = new BooleanSetting("settingsMenu", "showOptionsScreenButton", false);
+	// Config-only: the "Extras" button on the vanilla Options screen
+	public static final BooleanSetting SHOW_OPTIONS_SCREEN_BUTTON = new BooleanSetting("settingsMenu", "showOptionsScreenButton", true);
 
 	private static final List<SettingsPage> REGISTERED_PAGES = new ArrayList<>();
 

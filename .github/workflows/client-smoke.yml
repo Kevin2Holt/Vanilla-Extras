@@ -55,10 +55,11 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" ./gradlew runClientGameTest --stacktrace > client.log 2>&1 &
           GAME_PID=$!
           # The game hangs if it can't open a window, so stop early when both backends fail
+          # (26.4 tries Vulkan first, so one failure is normal here)
           for attempt in $(seq 1 240); do
             sleep 5
             kill -0 $GAME_PID 2>/dev/null || break
-            if grep -q 'Failed to create backend Vulkan' client.log; then
+            if [ "$(grep -c 'Failed to create backend' client.log)" -ge 2 ]; then
               echo "No graphics backend could start"
               pkill -f java || true
               break
@@ -68,6 +69,7 @@ jobs:
           tail -150 client.log
           grep 'CLIENT SMOKE' client.log || true
           grep -q 'CLIENT SMOKE DONE all passed' client.log
+          grep -q 'CLIENT SMOKE FEATURES DONE all passed' client.log
 
       - name: Upload screenshots and log
         if: always()

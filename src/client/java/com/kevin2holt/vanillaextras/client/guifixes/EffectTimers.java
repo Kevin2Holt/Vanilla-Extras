@@ -34,8 +34,8 @@ public final class EffectTimers {
 
 	public static void register() {
 
-		HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, original -> (graphics, deltaTracker) -> {
-			original.extractRenderState(graphics, deltaTracker);
+		HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, original -> graphics -> {
+			original.extractRenderState(graphics);
 			if (FeatureGate.isActive(GuiFixes.EFFECT_TIMERS)) {
 				drawTimers(graphics);
 			}

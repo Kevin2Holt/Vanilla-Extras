@@ -44,7 +44,8 @@ public final class ClientContainerPreviewTooltip implements ClientTooltipCompone
 	@Override
 	public int getWidth(Font font) {
 
-		return COLUMNS * SLOT_SIZE;
+		int width = getGridWidth(this.tooltip);
+		return this.tooltip.nested() == null ? width : Math.max(width, getGridWidth(this.tooltip.nested()));
 	}
 
 
@@ -71,6 +72,12 @@ public final class ClientContainerPreviewTooltip implements ClientTooltipCompone
 
 
 
+	private static int getGridWidth(ContainerPreviewTooltip grid) {
+
+		return Math.min(grid.items().size(), COLUMNS) * SLOT_SIZE;
+	}
+
+
 	private static int getGridHeight(ContainerPreviewTooltip grid) {
 
 		int rows = (grid.items().size() + COLUMNS - 1) / COLUMNS;
@@ -80,7 +87,7 @@ public final class ClientContainerPreviewTooltip implements ClientTooltipCompone
 
 	private static void drawGrid(ContainerPreviewTooltip grid, Font font, int x, int y, GuiGraphicsExtractor graphics) {
 
-		graphics.fill(x, y, x + COLUMNS * SLOT_SIZE, y + getGridHeight(grid), GRID_BORDER_COLOR);
+		graphics.fill(x, y, x + getGridWidth(grid), y + getGridHeight(grid), GRID_BORDER_COLOR);
 
 		for (int index = 0; index < grid.items().size(); index++) {
 			int slotX = x + (index % COLUMNS) * SLOT_SIZE;

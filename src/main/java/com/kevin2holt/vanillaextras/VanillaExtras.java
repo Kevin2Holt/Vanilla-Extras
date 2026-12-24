@@ -6,7 +6,7 @@ import com.kevin2holt.vanillaextras.network.FeatureSync;
 import com.kevin2holt.vanillaextras.network.PlayerOptions;
 import com.kevin2holt.vanillaextras.packets.LargePackets;
 import com.kevin2holt.vanillaextras.refill.AutoRefill;
-import com.kevin2holt.vanillaextras.shulker.QuickShulkerAccess;
+import com.kevin2holt.vanillaextras.shulker.QuickContainerAccess;
 import com.kevin2holt.vanillaextras.toolsaver.ToolSaver;
 import com.kevin2holt.vanillaextras.guifixes.FoodStatsSync;
 import com.kevin2holt.vanillaextras.guifixes.LoadedArrowSync;
@@ -28,7 +28,7 @@ public class VanillaExtras implements ModInitializer {
 		LargePackets.register();
 		AutoRefill.register();
 		SaturationBeacon.register();
-		QuickShulkerAccess.register();
+		QuickContainerAccess.register();
 		FoodStatsSync.register();
 		StatisticsSharing.register();
 		LoadedArrowSync.register();

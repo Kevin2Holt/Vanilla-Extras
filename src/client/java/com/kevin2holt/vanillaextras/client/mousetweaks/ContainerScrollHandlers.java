@@ -5,8 +5,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-// Decides who gets a mouse-wheel turn over a container screen. Quick Shulker Access goes first
-// (Kevin's rule: its scrolling wins over Mouse Tweaks), then Mouse Tweaks. Bundles keep
+// Decides who gets a mouse-wheel turn over a container screen. Quick Container Access goes first
+// (its scrolling wins over Mouse Tweaks), then Mouse Tweaks. Bundles keep
 // vanilla's own scroll-to-select, since Mouse Tweaks leaves them alone.
 public final class ContainerScrollHandlers {
 
@@ -33,6 +33,9 @@ public final class ContainerScrollHandlers {
 
 	public static boolean handleScroll(AbstractContainerScreen<?> screen, double mouseX, double mouseY, double scrollY) {
 
+		if (RecipeBookControls.onScroll(screen, mouseX, mouseY, scrollY)) {
+			return true;
+		}
 		for (ScrollHandler handler : PRIORITY_HANDLERS) {
 			if (handler.onScroll(screen, mouseX, mouseY, scrollY)) {
 				return true;

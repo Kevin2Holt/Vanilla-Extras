@@ -9,8 +9,9 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
-// Server -> modded client: the player's ender chest contents, so Quick Shulker Access can show
-// and pick from them while the chest isn't open (vanilla only sends them while it is)
+// Server -> modded client: the player's ender chest contents, so Quick Container Access can show
+// and pick from them, and Auto-Refill can count them, while the chest isn't open (vanilla only
+// sends them while it is)
 public record EnderChestContentsPayload(List<ItemStack> contents) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<EnderChestContentsPayload> TYPE =
 		new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(VanillaExtras.MOD_ID, "ender_chest_contents"));
